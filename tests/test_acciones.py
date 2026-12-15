@@ -1,0 +1,120 @@
+import unittest
+
+from app.acciones import Rechazado, ejecutar
+from app.botones import Accion, decodificar
+
+SHA = "8e609bf" + "0" * 33
+REPOS = frozenset({"o/r"})
+
+
+class GitHubFalso:
+    def __init__(self, issue=None, pr=None, nombre="o/r"):
+        self.estado = issue or {"state": "open"}
+        self.datos_pr = pr
+        self.nombre = nombre
+        self.llamadas = []
+
+    def nombre_repo(self, repo_id):
+        return self.nombre
+
+    def issue(self, repo, n):
+        return self.estado
+
+    def pr(self, repo, n):
+        return self.datos_pr
+
+    def __getattr__(self, metodo):
+        def registrar(*args):
+            self.llamadas.append((metodo, *args[1:]))
+        return registrar
+
+
+def pr(**cambios):
+    base = {"state": "open", "draft": False, "mergeable": True, "html_url": "https://github.com/o/r/pull/27",
+            "user": {"login": "github-actions[bot]"},
+            "head": {"ref": "agent/26", "sha": SHA, "repo": {"full_name": "o/r"}},
+            "base": {"ref": "dev", "repo": {"default_branch": "dev", "full_name": "o/r"}}}
+    base.update(cambios)
+    return base
+
+
+def correr(tipo, gh, sha="", repos=REPOS):
+    return ejecutar(Accion(tipo, 7, 27, sha), gh, repos, "15:30")
+
+
+class Acciones(unittest.TestCase):
+    def test_repo_no_permitido(self):
+        with self.assertRaisesRegex(Rechazado, "no permitido"):
+            correr("e", GitHubFalso(), repos=frozenset({"x/y"}))
+
+    def test_ejecutar_pone_ok(self):
+        gh = GitHubFalso()
+        r = correr("e", gh)
+        self.assertEqual(gh.llamadas, [("poner_etiqueta", 27, "ok")])
+        self.assertEqual(r.botones, [])
+        self.assertIn("15:30", r.texto)
+
+    def test_ejecutar_sobre_un_pr_o_un_issue_cerrado(self):
+        with self.assertRaises(Rechazado):
+            correr("e", GitHubFalso(issue={"state": "open", "pull_request": {}}))
+        gh = GitHubFalso(issue={"state": "closed"})
+        self.assertIn("cerrada", correr("e", gh).texto)
+        self.assertEqual(gh.llamadas, [])
+
+    def test_descartar(self):
+        gh = GitHubFalso()
+        correr("d", gh)
+        self.assertEqual([x[0] for x in gh.llamadas], ["cerrar_issue", "comentar"])
+
+    def test_reintentar(self):
+        gh = GitHubFalso()
+        correr("r", gh)
+        self.assertEqual(gh.llamadas, [("quitar_etiqueta", 27, "bloqueada"), ("poner_etiqueta", 27, "dev")])
+
+    def test_pedir_confirmacion(self):
+        gh = GitHubFalso(pr=pr())
+        r = correr("m", gh, "8e609bf")
+        self.assertEqual(gh.llamadas, [])
+        confirmar = decodificar(r.botones[0][0]["callback_data"])
+        self.assertEqual((confirmar.tipo, confirmar.numero, confirmar.sha), ("M", 27, "8e609bf"))
+        self.assertEqual(decodificar(r.botones[0][1]["callback_data"]).tipo, "x")
+
+    def test_confirmar_mergea_con_el_sha_completo(self):
+        gh = GitHubFalso(pr=pr())
+        r = correr("M", gh, "8e609bf")
+        self.assertEqual(gh.llamadas[0], ("mergear", 27, SHA))
+        self.assertEqual(gh.llamadas[1][0], "comentar")
+        self.assertEqual(r.botones, [])
+
+    def test_cancelar_devuelve_el_boton_de_mergear(self):
+        r = correr("x", GitHubFalso(pr=pr()), "8e609bf")
+        self.assertEqual(decodificar(r.botones[0][0]["callback_data"]).tipo, "m")
+        self.assertEqual(r.botones[0][1]["url"], "https://github.com/o/r/pull/27")
+
+    def test_pr_que_no_se_puede_mergear(self):
+        casos = {"borrador": pr(draft=True), "cerrado": pr(state="closed"),
+                 "de otro autor": pr(user={"login": "alguien"}),
+                 "rama ajena": pr(head={"ref": "feature/x", "sha": SHA, "repo": {"full_name": "o/r"}}),
+                 "de un fork": pr(head={"ref": "agent/1", "sha": SHA, "repo": {"full_name": "z/r"}}),
+                 "base distinta": pr(base={"ref": "qa", "repo": {"default_branch": "dev", "full_name": "o/r"}}),
+                 "con conflicto": pr(mergeable=False),
+                 "cambió después del aviso": pr(head={"ref": "agent/26", "sha": "1234567" + "0" * 33,
+                                                      "repo": {"full_name": "o/r"}})}
+        for nombre, datos in casos.items():
+            for tipo in ("m", "M"):
+                gh = GitHubFalso(pr=datos)
+                with self.assertRaises(Rechazado, msg=f"{nombre} {tipo}"):
+                    correr(tipo, gh, "8e609bf")
+                self.assertEqual(gh.llamadas, [], nombre)
+
+    def test_mergeable_todavia_no_calculado(self):
+        with self.assertRaisesRegex(Rechazado, "calculando"):
+            correr("M", GitHubFalso(pr=pr(mergeable=None)), "8e609bf")
+
+    def test_sin_sha_no_se_mergea(self):
+        with self.assertRaises(Rechazado):
+            correr("M", GitHubFalso(pr=pr()), "")
+
+
+if __name__ == "__main__":
+    unittest.main()
