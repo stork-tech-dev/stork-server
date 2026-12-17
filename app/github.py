@@ -84,3 +84,6 @@ class GitHub:
     def issues_recientes(self, repo):
         return self._pedir("GET", f"/repos/{repo}/issues",
                            params={"state": "open", "sort": "created", "direction": "desc", "per_page": 10})
+
+    def trabajos(self, repo, corrida):
+        return self._pedir("GET", f"/repos/{repo}/actions/runs/{corrida}/jobs", params={"per_page": 100}).get("jobs", [])

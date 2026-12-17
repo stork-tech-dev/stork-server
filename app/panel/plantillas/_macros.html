@@ -34,10 +34,10 @@
 <section class="tarjeta"><h2>{{ titulo }}</h2>{{ caller() }}</section>
 {%- endmacro %}
 
-{% macro boton(accion, t, texto, clase="btn", csrf="", sha="") -%}
+{% macro boton(accion, t, texto, clase="btn", csrf="", sha="", numero="") -%}
 <form method="post" action="/accion" style="display:inline"><input type="hidden" name="csrf" value="{{ csrf }}">
 <input type="hidden" name="accion" value="{{ accion }}"><input type="hidden" name="repo" value="{{ t.repo }}">
-<input type="hidden" name="numero" value="{{ t.numero }}"><input type="hidden" name="sha" value="{{ sha }}">
+<input type="hidden" name="numero" value="{{ numero or t.numero }}"><input type="hidden" name="sha" value="{{ sha }}">
 <button class="{{ clase }}" type="submit">{{ texto }}</button></form>
 {%- endmacro %}
 
@@ -53,7 +53,7 @@
 {%- if t.estado == 'plan_listo' %}
   {{ boton('e', t, 'Ejecutar el plan', 'btn', csrf) }}{{ boton('d', t, 'Descartar', 'btn2', csrf) }}
 {%- elif t.estado == 'pr_listo' %}
-  {{ boton('m', t, 'Mergear', 'btn', csrf, t.pr.head.sha[:7]) }}
+  {{ boton('m', t, 'Mergear', 'btn', csrf, t.pr.head.sha[:7], t.pr.number) }}
   {% if t.pr.html_url.startswith('https://github.com/') %}<a class="btn2" href="{{ t.pr.html_url }}" rel="noopener noreferrer">Ver PR</a>{% endif %}
 {%- elif t.estado == 'sin_ejecutar' %}
   {{ boton('h', t, 'Ejecutar (Haiku)', 'btn', csrf) }}{{ boton('s', t, 'Ejecutar (Sonnet)', 'btn2', csrf) }}{{ boton('p', t, 'Que la planifique el arquitecto', 'btn2', csrf) }}{{ boton('d', t, 'Descartar', 'btn2', csrf) }}

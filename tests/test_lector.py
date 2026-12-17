@@ -85,6 +85,71 @@ class Recorrido(unittest.TestCase):
         self.assertEqual((r["cabeza"][2].estado, r["cabeza"][2].nota), ("activa", "te toca"))
 
 
+def trabajo(nombre, estado, conclusion=None, inicio="2026-12-17T13:10:00Z"):
+    return {"name": f"motor / {nombre}", "status": estado, "conclusion": conclusion, "started_at": inicio}
+
+
+def en_vivo(trabajos, plan=None, pasos=()):
+    t = tarea("en_curso", pasos, plan=plan)
+    t.trabajos = trabajos
+    return t
+
+
+PREVIOS = [trabajo("cupo", "completed", "success"), trabajo("inicio", "completed", "success")]
+
+
+class EnVivo(unittest.TestCase):
+    def pares(self, t):
+        return [(e.clave, e.estado) for e in recorrido(t)["cabeza"]]
+
+    def test_el_dev_trabajando(self):
+        t = en_vivo(PREVIOS + [trabajo("primero / programar", "in_progress"), trabajo("primero / verificar", "queued"),
+                               trabajo("primero / revisar", "queued"), trabajo("segundo", "completed", "skipped")])
+        self.assertEqual(self.pares(t), [("vos", "hecha"), ("dev", "activa"), ("tests", "pendiente"), ("qa", "pendiente"),
+                                         ("pr", "pendiente"), ("vos", "pendiente")])
+
+    def test_los_tests_corriendo(self):
+        t = en_vivo(PREVIOS + [trabajo("primero / programar", "completed", "success"), trabajo("primero / verificar", "in_progress"),
+                               trabajo("primero / revisar", "queued")])
+        self.assertEqual(self.pares(t)[1:4], [("dev", "hecha"), ("tests", "activa"), ("qa", "pendiente")])
+
+    def test_la_revision_corriendo(self):
+        t = en_vivo(PREVIOS + [trabajo("primero / programar", "completed", "success"), trabajo("primero / verificar", "completed", "success"),
+                               trabajo("primero / revisar", "in_progress")])
+        self.assertEqual(self.pares(t)[1:4], [("dev", "hecha"), ("tests", "hecha"), ("qa", "activa")])
+        self.assertEqual(recorrido(t)["cabeza"][3].quien, "Sonnet")
+
+    def test_publicando_el_pr(self):
+        t = en_vivo(PREVIOS + [trabajo("primero / programar", "completed", "success"), trabajo("primero / verificar", "completed", "success"),
+                               trabajo("primero / revisar", "completed", "success"), trabajo("publicar", "in_progress")])
+        self.assertEqual(self.pares(t)[1:], [("dev", "hecha"), ("tests", "hecha"), ("qa", "hecha"), ("pr", "activa"), ("vos", "pendiente")])
+
+    def test_reintento_dentro_de_la_misma_corrida(self):
+        t = en_vivo(PREVIOS + [trabajo("primero / programar", "completed", "failure"), trabajo("primero / verificar", "completed", "skipped"),
+                               trabajo("primero / revisar", "completed", "skipped"), trabajo("segundo / programar", "in_progress"),
+                               trabajo("segundo / verificar", "queued"), trabajo("segundo / revisar", "queued")])
+        filas = recorrido(t)["cabeza"]
+        self.assertEqual([(e.clave, e.estado) for e in filas][1:5], [("dev", "fallo"), ("dev", "activa"), ("tests", "pendiente"), ("qa", "pendiente")])
+        self.assertEqual((filas[1].titulo, filas[2].titulo, filas[2].quien), ("Dev, intento 1", "Dev, intento 2", "Sonnet"))
+
+    def test_el_supervisor_aparece_si_intervino(self):
+        t = en_vivo(PREVIOS + [trabajo("primero / programar", "completed", "failure"), trabajo("segundo / programar", "completed", "failure"),
+                               trabajo("supervisor", "in_progress")])
+        self.assertIn(("sup", "activa"), self.pares(t))
+
+    def test_sin_trabajos_de_dev_todavia_marca_el_primero_pendiente(self):
+        t = en_vivo(PREVIOS)
+        self.assertEqual(self.pares(t)[1:3], [("dev", "activa"), ("tests", "pendiente")])
+
+    def test_en_un_plan_la_parte_en_vivo_es_la_primera_sin_dev_terminado(self):
+        plan = [{"titulo": "Modelo", "modelo": "haiku"}, {"titulo": "Pantalla", "modelo": "sonnet"}]
+        pasos = [paso("arquitecto", 1, modelo="opus"), paso("programar", 1, 1), paso("qa", 1, 1, "aprobado", "sonnet")]
+        t = en_vivo(PREVIOS + [trabajo("primero / programar", "in_progress")], plan=plan, pasos=pasos)
+        partes = recorrido(t)["partes"]
+        self.assertEqual([e.estado for e in partes[0][1]], ["hecha", "hecha", "hecha"])
+        self.assertEqual([e.estado for e in partes[1][1]], ["activa", "pendiente", "pendiente"])
+
+
 class GitHubFalso:
     def __init__(self):
         self.pedidos, self.fallar = [], False
@@ -108,8 +173,12 @@ class GitHubFalso:
 
     def corridas(self, repo, **filtros):
         if filtros.get("status") == "in_progress":
-            return [{"display_title": "#5 Algo", "conclusion": None}]
+            return [{"id": 900, "display_title": "#5 Algo", "conclusion": None}]
         return [{"conclusion": "success"}, {"conclusion": "skipped"}, {"conclusion": "failure"}]
+
+    def trabajos(self, repo, corrida):
+        self.pedidos.append(f"trabajos{corrida}")
+        return [trabajo("primero / programar", "in_progress")]
 
 
 class LectorTest(unittest.TestCase):
@@ -147,6 +216,17 @@ class LectorTest(unittest.TestCase):
 
     def test_corridas_hoy_no_cuenta_las_salteadas(self):
         self.assertEqual(self.lector.corridas_hoy("o/r"), 2)
+
+    def test_lee_los_trabajos_de_la_corrida_en_curso(self):
+        t = self.lector.tareas("o/r")[0]
+        self.assertEqual([x["name"] for x in t.trabajos], ["motor / primero / programar"])
+        self.assertIn("trabajos900", self.gh.pedidos)
+
+    def test_con_una_corrida_en_curso_se_relee_cada_20_segundos(self):
+        self.lector.tareas("o/r")
+        self.t[0] += 21
+        self.lector.tareas("o/r")
+        self.assertEqual(self.gh.pedidos.count("issues"), 2)
 
     def test_invalidar_vuelve_a_leer(self):
         self.lector.tareas("o/r")

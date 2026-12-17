@@ -63,6 +63,10 @@ class Github(unittest.TestCase):
         self.assertEqual(gh.corridas("o/r", status="in_progress"), [{"id": 5}])
         self.assertEqual(gh.id_repo("o/r"), 77)
 
+    def test_trabajos_de_una_corrida(self):
+        http = cliente({("GET", "/repos/o/r/actions/runs/900/jobs"): (200, {"jobs": [{"name": "motor / cupo"}]})})
+        self.assertEqual(GitHub("t", http).trabajos("o/r", 900), [{"name": "motor / cupo"}])
+
     def test_crear_y_listar_recientes(self):
         http = cliente({("POST", "/repos/o/r/issues"): (201, {"number": 35, "html_url": "https://github.com/o/r/issues/35"}),
                         ("GET", "/repos/o/r/issues"): (200, [{"number": 35}])})

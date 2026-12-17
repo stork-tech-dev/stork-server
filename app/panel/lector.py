@@ -59,6 +59,7 @@ class Tarea:
     plan: list | None = None
     pasos: list = field(default_factory=list)
     etiquetas: list = field(default_factory=list)
+    trabajos: list = field(default_factory=list)  # trabajos de la corrida en curso, si la hay
 
 
 def estado_de(issue, pr, corre, plan, pasos):
@@ -83,6 +84,63 @@ def _modelo(paso):
     return MODELOS.get(paso.get("modelo", ""), paso.get("modelo", "").title())
 
 
+INTENTOS = (("primero", 1), ("segundo", 2), ("tercero", 3))
+
+
+def _por_nombre(trabajos):
+    """'motor / primero / programar' -> ('primero', 'programar')."""
+    salida = {}
+    for t in trabajos:
+        partes = tuple(x.strip() for x in (t.get("name") or "").split(" / "))
+        salida[partes[1:] if len(partes) > 1 else partes] = t
+    return salida
+
+
+def _estado_trabajo(t):
+    if not t:
+        return None
+    if t.get("status") != "completed":
+        return "activa" if t.get("status") == "in_progress" else "pendiente"
+    return {"success": "hecha", "failure": "fallo", "timed_out": "fallo", "cancelled": "fallo"}.get(t.get("conclusion"))
+
+
+def _etapas_en_vivo(trabajos, previsto):
+    """Dev, Tests y QA según los trabajos de la corrida en curso (los costos recién se anotan al final)."""
+    por = _por_nombre(trabajos)
+    intentos = [(clave, n) for clave, n in INTENTOS if _estado_trabajo(por.get((clave, "programar")))]
+    filas = []
+    for clave, n in intentos:
+        prog = por[(clave, "programar")]
+        estado = _estado_trabajo(prog)
+        filas.append(Estacion("dev", "Dev" if len(intentos) == 1 else f"Dev, intento {n}", previsto if n == 1 else "Sonnet",
+                              estado, hora(prog.get("started_at")), None, "falló" if estado == "fallo" else ""))
+        for nombre, estacion, titulo, quien in (("verificar", "tests", "Tests", ""), ("revisar", "qa", "QA", "Sonnet")):
+            trabajo = por.get((clave, nombre))
+            e = _estado_trabajo(trabajo) if trabajo else ("pendiente" if estado != "fallo" else None)
+            if e:
+                filas.append(Estacion(estacion, titulo, quien, e, hora((trabajo or {}).get("started_at")), None,
+                                      "en verde" if estacion == "tests" and e == "hecha" else ""))
+    return filas
+
+
+def _etapas_de(t, parte, previsto):
+    if t.estado == "en_curso" and t.trabajos:
+        filas = _etapas_en_vivo(t.trabajos, previsto)
+        if filas:
+            return filas
+    return _etapas(t.pasos, parte, previsto)
+
+
+def _parte_en_vivo(t):
+    """En un plan corre una parte por vez: la primera que todavía no terminó de programarse."""
+    if t.estado != "en_curso" or not t.trabajos or not t.plan:
+        return None
+    for k in range(1, len(t.plan) + 1):
+        if not any(p["etapa"] == "programar" and p["parte"] == k and p.get("resultado") == "ok" for p in t.pasos):
+            return k
+    return None
+
+
 def _etapas(pasos, parte, previsto):
     """Dev, Tests y QA de una tarea simple o de una parte de un plan."""
     mias = [p for p in pasos if p["parte"] == parte]
@@ -105,15 +163,20 @@ def _etapas(pasos, parte, previsto):
 
 def _cierre(t):
     filas = []
+    por = _por_nombre(t.trabajos) if t.estado == "en_curso" else {}
     sup = next((p for p in t.pasos if p["etapa"] == "supervisor"), None)
+    sup_vivo = _estado_trabajo(por.get(("supervisor",)))
     if sup:
         filas.append(Estacion("sup", "Supervisor", "Opus", "hecha", hora(sup.get("hora")), sup["usd"], sup.get("resultado", "")))
+    elif sup_vivo:
+        filas.append(Estacion("sup", "Supervisor", "Opus", sup_vivo, hora(por[("supervisor",)].get("started_at"))))
     elif t.estado in TERMINADAS:
         filas.append(Estacion("sup", "Supervisor", "Opus", "omitida"))
     if t.pr:
         filas.append(Estacion("pr", f"PR #{t.pr['number']}", "", "hecha", "", None, "borrador" if t.pr.get("draft") else ""))
     else:
-        filas.append(Estacion("pr", "PR"))
+        publicando = _estado_trabajo(por.get(("publicar",)) or por.get(("publicar_parte",)))
+        filas.append(Estacion("pr", "PR", "", publicando or "pendiente"))
     if t.estado == "integrada":
         filas.append(Estacion("vos", "Merge", "", "hecha", hora(t.cerrada)))
     elif t.estado == "pr_listo":
@@ -127,7 +190,7 @@ def recorrido(t):
     previsto = "Sonnet" if "dev:sonnet" in t.etiquetas else "Haiku"
     pedido = Estacion("vos", "Pedido", "", "hecha", hora(t.creada))
     if not t.plan:
-        r = {"cabeza": [pedido] + _etapas(t.pasos, 0, previsto) + _cierre(t), "partes": [], "cierre": []}
+        r = {"cabeza": [pedido] + _etapas_de(t, 0, previsto) + _cierre(t), "partes": [], "cierre": []}
     else:
         arq = next((p for p in t.pasos if p["etapa"] == "arquitecto"), None)
         arquitecto = (Estacion("arq", "Arquitecto", "Opus", "hecha", hora(arq.get("hora")), arq["usd"], f"plan de {len(t.plan)} partes")
@@ -136,12 +199,16 @@ def recorrido(t):
         aprobacion = (Estacion("vos", "Aprobación", "", "hecha") if siguio else
                       Estacion("vos", "Aprobación", "", "activa", "", None, "te toca") if t.estado == "plan_listo" else
                       Estacion("vos", "Aprobación"))
-        partes = [(p["titulo"], _etapas(t.pasos, k, MODELOS.get(p.get("modelo"), "Haiku"))) for k, p in enumerate(t.plan, 1)]
+        vivo = _parte_en_vivo(t)
+        partes = []
+        for k, p in enumerate(t.plan, 1):
+            modelo = MODELOS.get(p.get("modelo"), "Haiku")
+            partes.append((p["titulo"], _etapas_de(t, k, modelo) if k == vivo else _etapas(t.pasos, k, modelo)))
         r = {"cabeza": [pedido, arquitecto, aprobacion], "partes": partes, "cierre": _cierre(t)}
     if t.estado == "en_curso":
         todas = r["cabeza"] + [e for _, fila in r["partes"] for e in fila] + r["cierre"]
         primera = next((e for e in todas if e.estado == "pendiente"), None)
-        if primera:
+        if primera and not any(e.estado == "activa" for e in todas):
             primera.estado = "activa"
     return r
 
@@ -162,9 +229,14 @@ class Lector:
         self.gh, self.repos, self._ahora, self._ttl, self.max_por_dia = gh, set(repos), ahora, ttl, max_por_dia
         self._cache, self._comentarios, self.aviso = {}, {}, ""
 
+    def _vigencia(self, valor):
+        """Con una corrida en curso se relee más seguido para ver avanzar el recorrido."""
+        en_curso = isinstance(valor, list) and any(getattr(t, "estado", "") == "en_curso" for t in valor)
+        return min(self._ttl, 20) if en_curso else self._ttl
+
     def _cacheado(self, clave, calcular):
         hit = self._cache.get(clave)
-        if hit and self._ahora() - hit[0] < self._ttl:
+        if hit and self._ahora() - hit[0] < self._vigencia(hit[1]):
             return hit[1]
         try:
             valor = calcular()
@@ -193,7 +265,11 @@ class Lector:
             if ref.startswith("agent/") and ref[6:].isdigit():
                 prs.setdefault(int(ref[6:]), pr)
         corriendo = self.gh.corridas(repo, status="in_progress") + self.gh.corridas(repo, status="queued")
-        numeros = {int(m.group(1)) for r in corriendo if (m := re.match(r"#(\d+)", r.get("display_title") or ""))}
+        corridas_de = {}
+        for r in corriendo:
+            if m := re.match(r"#(\d+)", r.get("display_title") or ""):
+                corridas_de.setdefault(int(m.group(1)), r.get("id"))
+        numeros = set(corridas_de)
         tareas = []
         for issue in self.gh.issues(repo):
             n = issue["number"]
@@ -204,9 +280,15 @@ class Lector:
             pasos, plan = costos.desde_comentarios(comentarios), _plan_de(comentarios)
             pr = prs.get(n)
             estado = estado_de(issue, pr, n in numeros, plan, pasos)
+            trabajos = []
+            if estado == "en_curso" and corridas_de.get(n):
+                try:
+                    trabajos = self.gh.trabajos(repo, corridas_de[n])
+                except ErrorGitHub:
+                    trabajos = []  # sin el detalle en vivo, el recorrido sigue con lo que hay
             tareas.append(Tarea(repo, n, issue["title"], estado, issue["created_at"], (issue.get("user") or {}).get("login", ""),
                                 (pr or {}).get("merged_at") or issue.get("closed_at") or "", issue.get("html_url", ""),
-                                pr, plan, pasos, etiquetas))
+                                pr, plan, pasos, etiquetas, trabajos))
         return tareas
 
     def invalidar(self):

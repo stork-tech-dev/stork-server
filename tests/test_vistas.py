@@ -1,3 +1,4 @@
+import re
 import unittest
 
 from ayudas import LectorFalso, PR, tarea
@@ -35,6 +36,16 @@ class Vistas(unittest.TestCase):
         html = env.get_template("tareas.html").render(**ctx_tareas(LectorFalso([malo]), ""), aviso="", csrf="c", pagina="tareas", refrescar=False)
         self.assertNotIn("<script>alert(1)</script>", html)
         self.assertIn("&lt;script&gt;", html)
+
+    def test_mergear_lleva_el_numero_del_pr_no_el_del_issue(self):
+        pr = {**PR, "number": 41}
+        lector = LectorFalso([tarea(7, "pr_listo", pr=pr)])
+        html = entorno().get_template("tarea.html").render(csrf="tok", aviso="", aviso_github="", refrescar=False, pagina="tareas",
+                                                           **ctx_tarea(lector, "o/r", 7))
+        formulario = re.search(r'<form(?:(?!</form>).)*name="accion" value="m"(?:(?!</form>).)*</form>', html, re.S).group(0)
+        self.assertIn('name="numero" value="41"', formulario)
+        self.assertNotIn('name="numero" value="7"', formulario)
+        self.assertIn('name="sha" value="8e609bf"', formulario)
 
     def test_sin_ejecutar_esta_en_cola_y_te_toca(self):
         lector = LectorFalso([tarea(9, "sin_ejecutar")])
