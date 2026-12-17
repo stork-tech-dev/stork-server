@@ -1,6 +1,6 @@
 # stork-server
 
-Recibe los botones de los avisos de Telegram de Stork Agents y los ejecuta sobre GitHub: ejecutar un plan, descartar o reintentar una tarea y mergear un PR del agente (con confirmación). También crea tareas (`/tarea` en Telegram o la página Nueva tarea del panel). Además sirve un panel web (inicio, tareas, proyectos y consumo) con el recorrido de cada tarea y su costo. No guarda estado: GitHub es la fuente de verdad.
+Recibe los botones de los avisos de Telegram de Stork Agents y los ejecuta sobre GitHub: ejecutar un plan, descartar o reintentar una tarea y mergear un PR del agente (con confirmación). También crea tareas (`/tarea` en Telegram o la página Nueva tarea del panel). Además sirve un panel web (planta, proyectos y consumo) con el recorrido de cada tarea y su costo. No guarda estado: GitHub es la fuente de verdad.
 
 ## Variables
 
@@ -28,13 +28,17 @@ Cargá el resultado como `PANEL_PASSWORD_HASH`; el secreto de sesión se puede g
 
 Los secretos van solo como variables del servicio, nunca en el repo.
 
-Las tareas con una ficha esperando muestran la ficha completa y se aprueban con el botón Aprobar (en Telegram, el botón del aviso).
+**Planta** (`/`): un carril por tarea con sus estaciones (Ficha, Tu OK, Dev, Tests, QA, Riesgo, Merge; Plan y Sup. cuando participan). Lo que te toca aparece primero, con el motivo, qué autoriza tu respuesta y los botones. Debajo van las tareas en marcha, en cola y terminadas hoy.
+
+Cada tarea tiene su pantalla con una línea de tiempo: resultado, modelo, costo y duración de cada paso, más las observaciones del QA y el diagnóstico del supervisor. La hora es la del final de la corrida, así que los pasos de una misma corrida la comparten.
+
+Las tareas con una ficha esperando se aprueban con el botón Aprobar (en Telegram, el botón del aviso); la ficha completa está en la pantalla de la tarea.
 
 Muestra el riesgo (`bajo` o `alto`) que calcula el motor, con sus motivos, leído del comentario del bot con marca `stork-riesgo`.
 
 ## Nueva tarea
 
-- **Panel:** botón *Nueva tarea* (título, qué hay que hacer, criterios opcionales y cómo se hace: Haiku, Sonnet o planificada por el arquitecto). *Crear sin ejecutar* deja el issue con la etiqueta `espera`; después se ejecuta desde Tareas.
+- **Panel:** botón *Nueva tarea* (título, qué hay que hacer, criterios opcionales y cómo se hace: Haiku, Sonnet o planificada por el arquitecto). *Crear sin ejecutar* deja el issue con la etiqueta `espera`; después se ejecuta desde la Planta.
 - **Telegram:** `/tarea Título` y, en las líneas siguientes, qué hay que hacer (solo en el chat privado con el bot). El bot responde una vista previa con botones y no crea nada hasta que toques uno.
 - Con el tope diario de corridas lleno solo se puede crear sin ejecutar. Si ya hay una tarea abierta con el mismo título creada hace menos de 2 minutos, no crea otra.
 
