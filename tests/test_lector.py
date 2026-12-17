@@ -228,6 +228,23 @@ class LectorTest(unittest.TestCase):
         self.lector.tareas("o/r")
         self.assertEqual(self.gh.pedidos.count("issues"), 2)
 
+    def test_el_riesgo_se_lee_del_comentario_del_bot(self):
+        cuerpo = base64.b64encode(json.dumps({"v": 1, "nivel": "bajo", "motivos": [], "sha": "abc1234", "modo": "sombra", "fusion": False}).encode()).decode()
+        self.gh.comentarios = lambda repo, n: [comentario_costos([paso("programar")]), {"user": BOT, "body": f"<!-- stork-riesgo:{cuerpo} -->"}]
+        self.assertEqual(self.lector.tareas("o/r")[0].riesgo["nivel"], "bajo")
+
+    def test_sin_comentario_de_riesgo_no_hay_riesgo(self):
+        self.assertIsNone(self.lector.tareas("o/r")[0].riesgo)
+
+    def test_el_riesgo_de_otro_commit_se_descarta(self):
+        cuerpo = base64.b64encode(json.dumps({"v": 1, "nivel": "bajo", "motivos": [], "sha": "abc1234", "modo": "sombra", "fusion": False}).encode()).decode()
+        self.gh.comentarios = lambda repo, n: [{"user": BOT, "body": f"<!-- stork-riesgo:{cuerpo} -->"}]
+        self.gh.prs = lambda repo: [{"number": 9, "state": "open", "draft": False, "merged_at": None, "head": {"ref": "agent/5", "sha": "fff9999" + "0" * 33}}]
+        self.assertIsNone(self.lector.tareas("o/r")[0].riesgo)
+        self.gh.prs = lambda repo: [{"number": 9, "state": "open", "draft": False, "merged_at": None, "head": {"ref": "agent/5", "sha": "abc1234" + "0" * 33}}]
+        self.lector.invalidar()
+        self.assertEqual(self.lector.tareas("o/r")[0].riesgo["nivel"], "bajo")
+
     def test_invalidar_vuelve_a_leer(self):
         self.lector.tareas("o/r")
         self.lector.invalidar()

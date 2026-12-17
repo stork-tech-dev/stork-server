@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
 from app.github import ErrorGitHub
-from app.panel import costos
+from app.panel import costos, riesgo as riesgo_mod
 
 ZONA = ZoneInfo("America/Argentina/Buenos_Aires")
 MARCA_PLAN = "<!-- stork-plan:"
@@ -60,6 +60,7 @@ class Tarea:
     pasos: list = field(default_factory=list)
     etiquetas: list = field(default_factory=list)
     trabajos: list = field(default_factory=list)  # trabajos de la corrida en curso, si la hay
+    riesgo: dict | None = None  # lo calcula el motor; solo si es del commit actual del PR
 
 
 def estado_de(issue, pr, corre, plan, pasos):
@@ -279,6 +280,9 @@ class Lector:
             comentarios = self._comentarios_de(repo, issue)
             pasos, plan = costos.desde_comentarios(comentarios), _plan_de(comentarios)
             pr = prs.get(n)
+            riesgo = riesgo_mod.desde_comentarios(comentarios)
+            if riesgo and pr and (pr.get("head") or {}).get("sha", "")[:7] != riesgo["sha"]:
+                riesgo = None  # se evaluó otra versión del PR
             estado = estado_de(issue, pr, n in numeros, plan, pasos)
             trabajos = []
             if estado == "en_curso" and corridas_de.get(n):
@@ -288,7 +292,7 @@ class Lector:
                     trabajos = []  # sin el detalle en vivo, el recorrido sigue con lo que hay
             tareas.append(Tarea(repo, n, issue["title"], estado, issue["created_at"], (issue.get("user") or {}).get("login", ""),
                                 (pr or {}).get("merged_at") or issue.get("closed_at") or "", issue.get("html_url", ""),
-                                pr, plan, pasos, etiquetas, trabajos))
+                                pr, plan, pasos, etiquetas, trabajos, riesgo))
         return tareas
 
     def invalidar(self):

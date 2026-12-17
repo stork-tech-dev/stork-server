@@ -12,7 +12,7 @@
 {% call m.tarjeta('Te toca') %}
   {% for t in te_toca %}
   <div class="fila">
-    <div>{{ m.chip(t.estado) }} <a class="enlace" href="/tarea/{{ t.repo }}/{{ t.numero }}">#{{ t.numero }} · {{ t.titulo }}</a></div>
+    <div>{{ m.chip(t.estado) }} {{ m.riesgo(t.riesgo) }} <a class="enlace" href="/tarea/{{ t.repo }}/{{ t.numero }}">#{{ t.numero }} · {{ t.titulo }}</a></div>
     {{ m.acciones(t, csrf) }}
   </div>
   {% else %}<p class="mudo">No hay nada esperándote.</p>{% endfor %}

@@ -48,6 +48,10 @@
 <span class="chip {{ datos[1] }}">{{ datos[0] }}</span>
 {%- endmacro %}
 
+{% macro riesgo(r) -%}
+{%- if r %}<span class="chip {{ 'ok' if r.nivel == 'bajo' else 'err' }}">Riesgo {{ r.nivel }}</span>{% endif -%}
+{%- endmacro %}
+
 {% macro acciones(t, csrf) -%}
 <div class="acciones">
 {%- if t.estado == 'plan_listo' %}

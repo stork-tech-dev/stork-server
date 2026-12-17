@@ -28,6 +28,8 @@ Cargá el resultado como `PANEL_PASSWORD_HASH`; el secreto de sesión se puede g
 
 Los secretos van solo como variables del servicio, nunca en el repo.
 
+Muestra el riesgo (`bajo` o `alto`) que calcula el motor, con sus motivos, leído del comentario del bot con marca `stork-riesgo`.
+
 ## Nueva tarea
 
 - **Panel:** botón *Nueva tarea* (título, qué hay que hacer, criterios opcionales y cómo se hace: Haiku, Sonnet o planificada por el arquitecto). *Crear sin ejecutar* deja el issue con la etiqueta `espera`; después se ejecuta desde Tareas.

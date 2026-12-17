@@ -47,6 +47,37 @@ class Vistas(unittest.TestCase):
         self.assertNotIn('name="numero" value="7"', formulario)
         self.assertIn('name="sha" value="8e609bf"', formulario)
 
+    def test_el_chip_y_la_tarjeta_de_riesgo(self):
+        riesgo = {"nivel": "alto", "motivos": ["Cambia dependencias", "Borra archivos de tests"], "sha": "abc1234", "modo": "sombra", "fusion": False}
+        lector = LectorFalso([tarea(7, "pr_listo", riesgo=riesgo)])
+        html = entorno().get_template("tarea.html").render(csrf="tok", aviso="", aviso_github="", refrescar=False, pagina="tareas",
+                                                           **ctx_tarea(lector, "o/r", 7))
+        self.assertIn("Riesgo alto", html)
+        self.assertIn("Cambia dependencias", html)
+        self.assertIn("Borra archivos de tests", html)
+        self.assertIn("Lo calcula código del motor", html)
+
+    def test_riesgo_bajo_fusionada_sola(self):
+        riesgo = {"nivel": "bajo", "motivos": [], "sha": "abc1234", "modo": "activo", "fusion": True}
+        lector = LectorFalso([tarea(7, "integrada", riesgo=riesgo)])
+        html = entorno().get_template("tarea.html").render(csrf="tok", aviso="", aviso_github="", refrescar=False, pagina="tareas",
+                                                           **ctx_tarea(lector, "o/r", 7))
+        self.assertIn("Riesgo bajo", html)
+        self.assertIn("Se fusionó sola", html)
+
+    def test_sin_riesgo_no_hay_chip(self):
+        lector = LectorFalso([tarea(7, "pr_listo")])
+        html = entorno().get_template("tarea.html").render(csrf="tok", aviso="", aviso_github="", refrescar=False, pagina="tareas",
+                                                           **ctx_tarea(lector, "o/r", 7))
+        self.assertNotIn("Riesgo", html)
+
+    def test_el_motivo_se_escapa(self):
+        riesgo = {"nivel": "alto", "motivos": ["<script>x</script>"], "sha": "abc1234", "modo": "sombra", "fusion": False}
+        lector = LectorFalso([tarea(7, "pr_listo", riesgo=riesgo)])
+        html = entorno().get_template("tarea.html").render(csrf="tok", aviso="", aviso_github="", refrescar=False, pagina="tareas",
+                                                           **ctx_tarea(lector, "o/r", 7))
+        self.assertNotIn("<script>x", html)
+
     def test_sin_ejecutar_esta_en_cola_y_te_toca(self):
         lector = LectorFalso([tarea(9, "sin_ejecutar")])
         self.assertEqual([t.numero for t in ctx_inicio(lector)["te_toca"]], [9])
