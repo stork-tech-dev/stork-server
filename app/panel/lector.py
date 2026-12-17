@@ -191,7 +191,12 @@ def _cierre(t):
 
 
 def _ficha_y_ok(t):
-    """Estaciones de la ficha y de tu OK, solo si la tarea pasó por una ficha."""
+    """Estaciones de la ficha y de tu OK, solo si la tarea pasó o está pasando por una ficha."""
+    trabajo = _por_nombre(t.trabajos).get(("ficha",)) if t.estado == "en_curso" else None
+    en_vivo = _estado_trabajo(trabajo)  # None si no hay corrida o el trabajo se salteó
+    if en_vivo:  # sigue en la ficha hasta que se publique
+        return [Estacion("ficha", "Ficha", "Sonnet", "fallo" if en_vivo == "fallo" else "activa", hora(trabajo.get("started_at"))),
+                Estacion("puerta", "Tu OK")]
     paso = next((p for p in reversed(t.pasos) if p["etapa"] == "ficha"), None)
     if not (t.ficha or paso):
         return []
@@ -228,7 +233,7 @@ def recorrido(t):
     if t.estado == "en_curso":
         todas = r["cabeza"] + [e for _, fila in r["partes"] for e in fila] + r["cierre"]
         primera = next((e for e in todas if e.estado == "pendiente"), None)
-        if primera and not any(e.estado == "activa" for e in todas):
+        if primera and not any(e.estado == "activa" or (e.clave == "ficha" and e.estado == "fallo") for e in todas):
             primera.estado = "activa"
     return r
 
@@ -250,9 +255,9 @@ class Lector:
         self._cache, self._comentarios, self.aviso = {}, {}, ""
 
     def _vigencia(self, valor):
-        """Con una corrida en curso se relee más seguido para ver avanzar el recorrido."""
-        en_curso = isinstance(valor, list) and any(getattr(t, "estado", "") == "en_curso" for t in valor)
-        return min(self._ttl, 20) if en_curso else self._ttl
+        """Con una tarea en curso o en cola se relee más seguido: la corrida puede tardar en aparecer."""
+        activa = isinstance(valor, list) and any(getattr(t, "estado", "") in ("en_curso", "en_cola") for t in valor)
+        return min(self._ttl, 10) if activa else self._ttl
 
     def _cacheado(self, clave, calcular):
         hit = self._cache.get(clave)

@@ -76,7 +76,7 @@ def ctx_planta(lector, repo, hoy):
             "repo": repo, "repos": sorted(lector.repos), "tope": lector.max_por_dia,
             "corridas": sum(lector.corridas_hoy(r) for r in lector.repos),
             "consumo_hoy": sum(p["usd"] for t in todas for p in t.pasos if _dia(p.get("hora")) == hoy),
-            "en_curso": bool(de("en_curso"))}
+            "en_curso": bool(de("en_curso", "en_cola"))}  # hace que la página se recargue
 
 
 ETAPAS = {"ficha": "Ficha", "arquitecto": "Arquitecto", "programar": "Dev", "qa": "QA", "supervisor": "Supervisor"}

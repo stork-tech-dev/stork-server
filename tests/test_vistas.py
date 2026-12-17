@@ -133,6 +133,10 @@ class Vistas(unittest.TestCase):
         return entorno().get_template("planta.html").render(csrf="tok", aviso="", aviso_github="", refrescar=False,
                                                             pagina="planta", **ctx_planta(lector, "", hoy))
 
+    def test_con_una_tarea_en_cola_la_planta_se_recarga(self):
+        self.assertTrue(ctx_planta(LectorFalso([tarea(5, "en_cola")]), "", "2026-12-16")["en_curso"])
+        self.assertFalse(ctx_planta(LectorFalso([tarea(4, "bloqueada")]), "", "2026-12-16")["en_curso"])
+
     def test_la_planta_agrupa(self):
         self.assertEqual(self.grupos(self.lector), {"toca": [1, 4], "marcha": [2], "cola": [5], "hechas": [3]})
         ctx = ctx_planta(self.lector, "", "2026-12-16")

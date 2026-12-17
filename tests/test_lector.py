@@ -127,6 +127,27 @@ class ConFicha(unittest.TestCase):
         self.assertEqual([c for c, _ in self.claves(tarea("en_curso"))], ["vos", "dev", "tests", "qa", "pr", "vos"])
 
 
+class FichaEnVivo(unittest.TestCase):
+    def estados(self, trabajos):
+        return {e.clave: e.estado for e in recorrido(en_vivo(trabajos))["cabeza"]}
+
+    def test_escribiendo_la_ficha(self):
+        e = self.estados([trabajo("cupo", "completed", "success"), trabajo("ficha", "in_progress")])
+        self.assertEqual((e["ficha"], e["puerta"], e["dev"]), ("activa", "pendiente", "pendiente"))
+
+    def test_publicando_la_ficha_sigue_en_ficha(self):
+        e = self.estados([trabajo("ficha", "completed", "success"), trabajo("publicar_ficha", "in_progress")])
+        self.assertEqual((e["ficha"], e["puerta"], e["dev"]), ("activa", "pendiente", "pendiente"))
+
+    def test_la_ficha_fallada(self):
+        self.assertEqual(self.estados([trabajo("ficha", "completed", "failure")])["ficha"], "fallo")
+
+    def test_al_construir_el_trabajo_de_ficha_salteado_no_cuenta(self):
+        e = self.estados([trabajo("ficha", "completed", "skipped"), trabajo("primero / programar", "in_progress")])
+        self.assertNotIn("ficha", e)
+        self.assertEqual(e["dev"], "activa")
+
+
 class EnVivo(unittest.TestCase):
     def pares(self, t):
         return [(e.clave, e.estado) for e in recorrido(t)["cabeza"]]
@@ -251,9 +272,13 @@ class LectorTest(unittest.TestCase):
         self.assertEqual([x["name"] for x in t.trabajos], ["motor / primero / programar"])
         self.assertIn("trabajos900", self.gh.pedidos)
 
-    def test_con_una_corrida_en_curso_se_relee_cada_20_segundos(self):
+    def test_en_cola_tambien_se_relee_seguido(self):
+        self.assertEqual(self.lector._vigencia([tarea("en_cola")]), 10)
+        self.assertEqual(self.lector._vigencia([tarea("pr_listo")]), 60)
+
+    def test_con_una_corrida_en_curso_se_relee_cada_10_segundos(self):
         self.lector.tareas("o/r")
-        self.t[0] += 21
+        self.t[0] += 11
         self.lector.tareas("o/r")
         self.assertEqual(self.gh.pedidos.count("issues"), 2)
 
