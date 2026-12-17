@@ -28,6 +28,8 @@ Cargá el resultado como `PANEL_PASSWORD_HASH`; el secreto de sesión se puede g
 
 Los secretos van solo como variables del servicio, nunca en el repo.
 
+Las tareas con una ficha esperando muestran la ficha completa y se aprueban con el botón Aprobar (en Telegram, el botón del aviso).
+
 Muestra el riesgo (`bajo` o `alto`) que calcula el motor, con sus motivos, leído del comentario del bot con marca `stork-riesgo`.
 
 ## Nueva tarea

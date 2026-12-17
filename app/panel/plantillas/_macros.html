@@ -43,7 +43,7 @@
 
 {% macro chip(estado) -%}
 {%- set datos = {'plan_listo': ('Plan para revisar', 'acc'), 'pr_listo': ('PR listo', 'ok'), 'borrador': ('PR en borrador', 'acc'),
-  'bloqueada': ('Bloqueada', 'err'), 'sin_ejecutar': ('Sin ejecutar', 'acc'), 'en_curso': ('En curso', 'acc'), 'en_cola': ('En cola', ''), 'integrada': ('Integrada', 'ok'),
+  'bloqueada': ('Bloqueada', 'err'), 'sin_ejecutar': ('Sin ejecutar', 'acc'), 'ficha_lista': ('Ficha para revisar', 'acc'), 'en_curso': ('En curso', 'acc'), 'en_cola': ('En cola', ''), 'integrada': ('Integrada', 'ok'),
   'descartada': ('Descartada', '')}[estado] -%}
 <span class="chip {{ datos[1] }}">{{ datos[0] }}</span>
 {%- endmacro %}
@@ -61,6 +61,8 @@
   {% if t.pr.html_url.startswith('https://github.com/') %}<a class="btn2" href="{{ t.pr.html_url }}" rel="noopener noreferrer">Ver PR</a>{% endif %}
 {%- elif t.estado == 'sin_ejecutar' %}
   {{ boton('h', t, 'Ejecutar (Haiku)', 'btn', csrf) }}{{ boton('s', t, 'Ejecutar (Sonnet)', 'btn2', csrf) }}{{ boton('p', t, 'Que la planifique el arquitecto', 'btn2', csrf) }}{{ boton('d', t, 'Descartar', 'btn2', csrf) }}
+{%- elif t.estado == 'ficha_lista' %}
+  {% if t.ficha and t.ficha.actual %}{{ boton('a', t, 'Aprobar', 'btn', csrf) }}{% endif %}{{ boton('f', t, 'Pedir otra ficha', 'btn2', csrf) }}{{ boton('p', t, 'Que la planifique el arquitecto', 'btn2', csrf) }}{{ boton('d', t, 'Descartar', 'btn2', csrf) }}
 {%- elif t.estado == 'bloqueada' %}
   {{ boton('r', t, 'Reintentar', 'btn', csrf) }}{{ boton('d', t, 'Descartar', 'btn2', csrf) }}
 {%- elif t.estado == 'borrador' and t.pr.html_url.startswith('https://github.com/') %}

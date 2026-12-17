@@ -13,6 +13,10 @@ class GitHubFalso:
         self.datos_pr = pr
         self.nombre = nombre
         self.llamadas = []
+        self.lista_comentarios = []
+
+    def comentarios(self, repo, n):
+        return self.lista_comentarios
 
     def nombre_repo(self, repo_id):
         return self.nombre
@@ -124,13 +128,49 @@ class Acciones(unittest.TestCase):
         for tipo, etiqueta in (("h", "dev"), ("s", "dev:sonnet"), ("p", "plan")):
             gh = GitHubFalso()
             r = correr(tipo, gh)
-            self.assertEqual(gh.llamadas, [("quitar_etiqueta", 27, "espera"), ("poner_etiqueta", 27, etiqueta)])
+            self.assertEqual(gh.llamadas, [("quitar_etiqueta", 27, "espera"), ("quitar_etiqueta", 27, "ficha-lista"), ("poner_etiqueta", 27, etiqueta)])
             self.assertEqual(r.texto, "Ejecutando (15:30)")
 
     def test_lanzar_una_tarea_cerrada_no_hace_nada(self):
         gh = GitHubFalso(issue={"state": "closed"})
         self.assertEqual(correr("h", gh).texto, "La tarea ya estaba cerrada")
         self.assertEqual(gh.llamadas, [])
+
+    def test_aprobar_la_ficha(self):
+        gh = GitHubFalso(issue={"state": "open", "labels": [{"name": "ficha-lista"}]})
+        r = correr("a", gh)
+        self.assertEqual(gh.llamadas, [("quitar_etiqueta", 27, "ficha-lista"), ("poner_etiqueta", 27, "aprobada")])
+        self.assertEqual(r.texto, "Aprobada, construyendo (15:30)")
+
+    def test_pedir_otra_ficha(self):
+        gh = GitHubFalso(issue={"state": "open", "labels": [{"name": "ficha-lista"}]})
+        r = correr("f", gh)
+        self.assertEqual(gh.llamadas, [("quitar_etiqueta", 27, "ficha-lista"), ("poner_etiqueta", 27, "ficha")])
+        self.assertEqual(r.texto, "Pidiendo otra ficha (15:30)")
+
+    def test_sin_ficha_esperando_no_se_aprueba(self):
+        for tipo in ("a", "f"):
+            gh = GitHubFalso(issue={"state": "open", "labels": [{"name": "dev"}]})
+            with self.assertRaisesRegex(Rechazado, "no tiene una ficha esperando"):
+                correr(tipo, gh)
+            self.assertEqual(gh.llamadas, [])
+
+    def test_aprobar_una_tarea_cerrada_no_hace_nada(self):
+        gh = GitHubFalso(issue={"state": "closed", "labels": [{"name": "ficha-lista"}]})
+        self.assertEqual(correr("a", gh).texto, "La tarea ya estaba cerrada")
+        self.assertEqual(gh.llamadas, [])
+
+    def test_reintentar_usa_la_ficha_si_existe(self):
+        gh = GitHubFalso()
+        gh.lista_comentarios = [{"user": {"login": "github-actions[bot]"}, "body": "<!-- stork-ficha:e30= -->\nx"}]
+        correr("r", gh)
+        self.assertEqual(gh.llamadas, [("quitar_etiqueta", 27, "bloqueada"), ("poner_etiqueta", 27, "aprobada")])
+
+    def test_reintentar_sin_ficha_usa_dev(self):
+        gh = GitHubFalso()
+        gh.lista_comentarios = [{"user": {"login": "otro"}, "body": "<!-- stork-ficha:e30= -->"}, {"user": {"login": "github-actions[bot]"}, "body": "hola"}]
+        correr("r", gh)
+        self.assertEqual(gh.llamadas, [("quitar_etiqueta", 27, "bloqueada"), ("poner_etiqueta", 27, "dev")])
 
     def test_crear_no_pasa_por_aca(self):
         for tipo in "HSPE":

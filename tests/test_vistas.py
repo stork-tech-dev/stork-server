@@ -4,6 +4,10 @@ import unittest
 from ayudas import LectorFalso, PR, tarea
 from app.panel.vistas import ctx_consumo, ctx_inicio, ctx_proyecto, ctx_proyectos, ctx_tarea, ctx_tareas, entorno
 
+FICHA = {"que": "Hacer algo", "prueba": ["Se ve"], "dudas": ["¿Cuál?"], "alcance": ["a.py"], "complejidad": "media",
+         "sugerido": "sonnet", "grande": True, "modelo": "sonnet", "pedido": "0123456789abcdef", "actual": True}
+
+
 class Vistas(unittest.TestCase):
     def setUp(self):
         self.lector = LectorFalso([tarea(1, "pr_listo", pr={"number": 9, "draft": False, "merged_at": None}), tarea(2, "en_curso"),
@@ -77,6 +81,36 @@ class Vistas(unittest.TestCase):
         html = entorno().get_template("tarea.html").render(csrf="tok", aviso="", aviso_github="", refrescar=False, pagina="tareas",
                                                            **ctx_tarea(lector, "o/r", 7))
         self.assertNotIn("<script>x", html)
+
+    def pagina(self, t):
+        lector = LectorFalso([t])
+        return entorno().get_template("tarea.html").render(csrf="tok", aviso="", aviso_github="", refrescar=False, pagina="tareas",
+                                                           **ctx_tarea(lector, "o/r", t.numero))
+
+    def formularios(self, html):
+        return re.findall(r'name="accion" value="(\w)"', html)
+
+    def test_la_ficha_para_revisar(self):
+        html = self.pagina(tarea(7, "ficha_lista", ficha=FICHA))
+        for esperado in ("Ficha para revisar", "Hacer algo", "Se ve", "¿Cuál?", "a.py", "Se recomienda partirlo en un plan"):
+            self.assertIn(esperado, html)
+        self.assertEqual(sorted(self.formularios(html)), ["a", "d", "f", "p"])
+
+    def test_ficha_desactualizada_no_se_puede_aprobar(self):
+        html = self.pagina(tarea(7, "ficha_lista", ficha={**FICHA, "actual": False}))
+        self.assertIn("El pedido cambió después de esta ficha", html)
+        self.assertEqual(sorted(self.formularios(html)), ["d", "f", "p"])
+
+    def test_sin_ficha_solo_se_puede_pedir_otra(self):
+        self.assertEqual(sorted(self.formularios(self.pagina(tarea(7, "ficha_lista")))), ["d", "f", "p"])
+
+    def test_la_ficha_se_escapa(self):
+        html = self.pagina(tarea(7, "ficha_lista", ficha={**FICHA, "que": "<script>x</script>"}))
+        self.assertNotIn("<script>x", html)
+
+    def test_ficha_lista_esta_en_te_toca(self):
+        columnas = dict(ctx_tareas(LectorFalso([tarea(7, "ficha_lista")]), "")["columnas"])
+        self.assertEqual([t.numero for t, _ in columnas["Te toca"]], [7])
 
     def test_sin_ejecutar_esta_en_cola_y_te_toca(self):
         lector = LectorFalso([tarea(9, "sin_ejecutar")])

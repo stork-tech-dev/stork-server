@@ -5,7 +5,8 @@ from dataclasses import dataclass
 TIPOS = {"e": "ejecutar", "d": "descartar", "r": "reintentar", "m": "mergear",
          "M": "confirmar el merge", "x": "cancelar", "n": "cancelar sin más",
          "H": "crear con Haiku", "S": "crear con Sonnet", "P": "crear y planificar", "E": "crear sin ejecutar",
-         "h": "ejecutar con Haiku", "s": "ejecutar con Sonnet", "p": "planificar"}
+         "h": "ejecutar con Haiku", "s": "ejecutar con Sonnet", "p": "planificar",
+         "a": "aprobar la ficha", "f": "pedir otra ficha"}
 
 
 @dataclass(frozen=True)

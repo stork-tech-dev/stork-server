@@ -8,11 +8,11 @@ from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
 from app.github import ErrorGitHub
-from app.panel import costos, riesgo as riesgo_mod
+from app.panel import costos, ficha as ficha_mod, riesgo as riesgo_mod
 
 ZONA = ZoneInfo("America/Argentina/Buenos_Aires")
 MARCA_PLAN = "<!-- stork-plan:"
-ETIQUETAS_STORK = {"dev", "dev:sonnet", "plan", "ok", "bloqueada", "espera"}
+ETIQUETAS_STORK = {"dev", "dev:sonnet", "plan", "ok", "bloqueada", "espera", "ficha", "ficha-lista", "aprobada"}
 MODELOS = {"haiku": "Haiku", "sonnet": "Sonnet", "opus": "Opus"}
 COLORES = {"Haiku": "#7dd3fc", "Sonnet": "#a78bfa", "Opus": "#fbbf24"}
 TERMINADAS = {"integrada", "descartada", "pr_listo", "borrador", "bloqueada"}
@@ -61,6 +61,7 @@ class Tarea:
     etiquetas: list = field(default_factory=list)
     trabajos: list = field(default_factory=list)  # trabajos de la corrida en curso, si la hay
     riesgo: dict | None = None  # lo calcula el motor; solo si es del commit actual del PR
+    ficha: dict | None = None  # la ficha del motor; "actual" dice si el issue sigue igual que cuando se escribió
 
 
 def estado_de(issue, pr, corre, plan, pasos):
@@ -69,6 +70,8 @@ def estado_de(issue, pr, corre, plan, pasos):
     etiquetas = {e["name"] for e in issue.get("labels", [])}
     if "bloqueada" in etiquetas:
         return "bloqueada"
+    if "ficha-lista" in etiquetas:
+        return "ficha_lista"
     if "espera" in etiquetas:
         return "sin_ejecutar"
     if pr and pr["state"] == "open":
@@ -187,11 +190,27 @@ def _cierre(t):
     return filas
 
 
+def _ficha_y_ok(t):
+    """Estaciones de la ficha y de tu OK, solo si la tarea pasó por una ficha."""
+    paso = next((p for p in reversed(t.pasos) if p["etapa"] == "ficha"), None)
+    if not (t.ficha or paso):
+        return []
+    ficha = (Estacion("ficha", "Ficha", _modelo(paso), "hecha", hora(paso.get("hora")), paso["usd"]) if paso
+             else Estacion("ficha", "Ficha", "Sonnet", "hecha"))
+    if t.estado == "ficha_lista":
+        puerta = Estacion("puerta", "Tu OK", "", "activa", "", None, "te toca")
+    elif t.estado == "descartada":
+        puerta = Estacion("puerta", "Tu OK", "", "omitida")
+    else:
+        puerta = Estacion("puerta", "Tu OK", "", "hecha")
+    return [ficha, puerta]
+
+
 def recorrido(t):
     previsto = "Sonnet" if "dev:sonnet" in t.etiquetas else "Haiku"
     pedido = Estacion("vos", "Pedido", "", "hecha", hora(t.creada))
     if not t.plan:
-        r = {"cabeza": [pedido] + _etapas_de(t, 0, previsto) + _cierre(t), "partes": [], "cierre": []}
+        r = {"cabeza": [pedido] + _ficha_y_ok(t) + _etapas_de(t, 0, previsto) + _cierre(t), "partes": [], "cierre": []}
     else:
         arq = next((p for p in t.pasos if p["etapa"] == "arquitecto"), None)
         arquitecto = (Estacion("arq", "Arquitecto", "Opus", "hecha", hora(arq.get("hora")), arq["usd"], f"plan de {len(t.plan)} partes")
@@ -283,6 +302,9 @@ class Lector:
             riesgo = riesgo_mod.desde_comentarios(comentarios)
             if riesgo and pr and (pr.get("head") or {}).get("sha", "")[:7] != riesgo["sha"]:
                 riesgo = None  # se evaluó otra versión del PR
+            ficha = ficha_mod.desde_comentarios(comentarios)
+            if ficha:
+                ficha["actual"] = ficha["pedido"] == ficha_mod.huella(issue["title"], issue.get("body"))
             estado = estado_de(issue, pr, n in numeros, plan, pasos)
             trabajos = []
             if estado == "en_curso" and corridas_de.get(n):
@@ -292,7 +314,7 @@ class Lector:
                     trabajos = []  # sin el detalle en vivo, el recorrido sigue con lo que hay
             tareas.append(Tarea(repo, n, issue["title"], estado, issue["created_at"], (issue.get("user") or {}).get("login", ""),
                                 (pr or {}).get("merged_at") or issue.get("closed_at") or "", issue.get("html_url", ""),
-                                pr, plan, pasos, etiquetas, trabajos, riesgo))
+                                pr, plan, pasos, etiquetas, trabajos, riesgo, ficha))
         return tareas
 
     def invalidar(self):

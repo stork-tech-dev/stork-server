@@ -6,6 +6,11 @@ from app.botones import Accion, codificar
 LANZAR = {"h": "dev", "s": "dev:sonnet", "p": "plan"}
 
 
+def _tiene_ficha(gh, nombre, n):
+    return any((c.get("user") or {}).get("login") == "github-actions[bot]" and (c.get("body") or "").startswith("<!-- stork-ficha:")
+               for c in gh.comentarios(nombre, n))
+
+
 class Rechazado(Exception):
     """No se hace nada; el mensaje se le muestra al usuario."""
 
@@ -52,17 +57,27 @@ def ejecutar(accion, gh, repos, hora):
         return Resultado("Cancelado", [])
     if accion.tipo in ("H", "S", "P", "E"):
         raise Rechazado("Esa acción se hace desde el mensaje de la tarea nueva")
-    if accion.tipo in ("e", "d", "r", "h", "s", "p"):
+    if accion.tipo in ("e", "d", "r", "h", "s", "p", "a", "f"):
         issue = gh.issue(nombre, n)
         if "pull_request" in issue:
             raise Rechazado("Eso es un PR, no una tarea")
         if issue["state"] != "open":
             return Resultado("La tarea ya estaba cerrada", [])
+        if accion.tipo in ("a", "f"):
+            if "ficha-lista" not in {e["name"] for e in issue.get("labels", [])}:
+                raise Rechazado("Esa tarea no tiene una ficha esperando")
+            gh.quitar_etiqueta(nombre, n, "ficha-lista")
+            if accion.tipo == "a":
+                gh.poner_etiqueta(nombre, n, "aprobada")
+                return Resultado(f"Aprobada, construyendo ({hora})", [])
+            gh.poner_etiqueta(nombre, n, "ficha")
+            return Resultado(f"Pidiendo otra ficha ({hora})", [])
         if accion.tipo == "e":
             gh.poner_etiqueta(nombre, n, "ok")
             return Resultado(f"Ejecutando el plan ({hora})", [])
         if accion.tipo in LANZAR:
             gh.quitar_etiqueta(nombre, n, "espera")
+            gh.quitar_etiqueta(nombre, n, "ficha-lista")
             gh.poner_etiqueta(nombre, n, LANZAR[accion.tipo])
             return Resultado(f"Ejecutando ({hora})", [])
         if accion.tipo == "d":
@@ -70,7 +85,7 @@ def ejecutar(accion, gh, repos, hora):
             gh.comentar(nombre, n, "Descartada desde Telegram.")
             return Resultado(f"Descartada ({hora})", [])
         gh.quitar_etiqueta(nombre, n, "bloqueada")
-        gh.poner_etiqueta(nombre, n, "dev")
+        gh.poner_etiqueta(nombre, n, "aprobada" if _tiene_ficha(gh, nombre, n) else "dev")
         return Resultado(f"Reintentando ({hora})", [])
     pr = gh.pr(nombre, n)
     if accion.tipo == "x":

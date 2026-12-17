@@ -18,7 +18,7 @@ class Botones(unittest.TestCase):
                 decodificar(texto)
 
     def test_tipos_de_crear_y_de_lanzar(self):
-        for tipo in "HSPEhspn":
+        for tipo in "HSPEhspnaf":
             self.assertEqual(decodificar(codificar(Accion(tipo, 1128812345, 1))), Accion(tipo, 1128812345, 1))
 
 

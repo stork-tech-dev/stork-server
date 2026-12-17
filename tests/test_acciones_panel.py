@@ -18,7 +18,7 @@ class GH:
         return "o/r"
 
     def issue(self, repo, n):
-        return {"state": "open"}
+        return {"state": "open", "labels": [{"name": "ficha-lista"}]}
 
     def pr(self, repo, n):
         return self.datos_pr
@@ -78,6 +78,14 @@ class Panel(unittest.TestCase):
             pedir("m", "o/r", 27, "8e609bf", gh, tg, {"o/r"}, 111, "10:00")
         self.assertEqual(tg.enviados, [])
 
+    def test_aprobar_y_pedir_otra_ficha_actuan_directo(self):
+        gh, tg = GH(), TG()
+        self.assertIn("Aprobada", pedir("a", "o/r", 5, "", gh, tg, {"o/r"}, 111, "10:00"))
+        self.assertIn("otra ficha", pedir("f", "o/r", 5, "", gh, tg, {"o/r"}, 111, "10:00"))
+        self.assertEqual(gh.llamadas, [("quitar", "o/r", 5, "ficha-lista"), ("etiqueta", "o/r", 5, "aprobada"),
+                                       ("quitar", "o/r", 5, "ficha-lista"), ("etiqueta", "o/r", 5, "ficha")])
+        self.assertEqual(tg.enviados, [])
+
     def test_accion_desconocida(self):
         with self.assertRaises(Rechazado):
             pedir("x", "o/r", 5, "", GH(), TG(), {"o/r"}, 111, "10:00")
@@ -85,7 +93,7 @@ class Panel(unittest.TestCase):
     def test_lanzar_actua_directo(self):
         gh, tg = GH(), TG()
         pedir("s", "o/r", 5, "", gh, tg, {"o/r"}, 111, "10:00")
-        self.assertEqual(gh.llamadas, [("quitar", "o/r", 5, "espera"), ("etiqueta", "o/r", 5, "dev:sonnet")])
+        self.assertEqual(gh.llamadas, [("quitar", "o/r", 5, "espera"), ("quitar", "o/r", 5, "ficha-lista"), ("etiqueta", "o/r", 5, "dev:sonnet")])
         self.assertEqual(tg.enviados, [])
 
 

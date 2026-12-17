@@ -4,6 +4,17 @@
 <header><p class="mudo"><a class="enlace" href="/tareas">← Tareas</a> · {{ t.repo }}</p>
   <h1>#{{ t.numero }} · {{ t.titulo }}</h1><p class="sub">{{ m.chip(t.estado) }} {{ m.riesgo(t.riesgo) }} Creada el {{ t.creada|fecha }} por {{ t.autor }}</p></header>
 {% call m.tarjeta('Recorrido') %}{{ m.recorrido_completo(r) }}{% endcall %}
+{% if t.ficha %}{% call m.tarjeta('Ficha') %}
+  {% if not t.ficha.actual %}<p class="mudo">El pedido cambió después de esta ficha: pedí otra.</p>{% endif %}
+  <p><strong>Qué se pide.</strong> {{ t.ficha.que }}</p>
+  <h3>Cómo se prueba</h3>
+  {% for x in t.ficha.prueba %}<div class="fila"><span>{{ x }}</span></div>{% endfor %}
+  <h3>Dudas</h3>
+  {% for x in t.ficha.dudas %}<div class="fila"><span>{{ x }}</span></div>{% else %}<p class="mudo">Ninguna.</p>{% endfor %}
+  {% if t.ficha.alcance %}<p class="mudo">Alcance estimado: {{ t.ficha.alcance|join(', ') }}</p>{% endif %}
+  <p class="mudo">Complejidad {{ t.ficha.complejidad }} · se haría con {{ t.ficha.modelo|capitalize }}</p>
+  {% if t.ficha.grande %}<p>Se recomienda partirlo en un plan.</p>{% endif %}
+{% endcall %}{% endif %}
 {% if t.riesgo %}{% call m.tarjeta('Riesgo') %}
   <p>{{ m.riesgo(t.riesgo) }} <span class="mudo">modo {{ t.riesgo.modo }}{% if t.riesgo.fusion %} · Se fusionó sola{% endif %}</span></p>
   {% for motivo in t.riesgo.motivos %}<div class="fila"><span>{{ motivo }}</span></div>

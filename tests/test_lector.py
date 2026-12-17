@@ -98,6 +98,35 @@ def en_vivo(trabajos, plan=None, pasos=()):
 PREVIOS = [trabajo("cupo", "completed", "success"), trabajo("inicio", "completed", "success")]
 
 
+class ConFicha(unittest.TestCase):
+    FICHA = {"que": "Algo", "prueba": ["Se ve"], "dudas": [], "alcance": [], "complejidad": "baja", "sugerido": "haiku",
+             "grande": False, "modelo": "haiku", "pedido": "0123456789abcdef", "actual": True}
+
+    def claves(self, t):
+        return [(e.clave, e.estado) for e in recorrido(t)["cabeza"]]
+
+    def test_esperando_tu_ok(self):
+        t = tarea("ficha_lista")
+        t.ficha = self.FICHA
+        self.assertEqual([c for c, _ in self.claves(t)], ["vos", "ficha", "puerta", "dev", "tests", "qa", "pr", "vos"])
+        self.assertEqual(self.claves(t)[1:3], [("ficha", "hecha"), ("puerta", "activa")])
+
+    def test_con_el_costo_de_la_ficha_y_ya_aprobada(self):
+        t = tarea("en_curso", [paso("ficha", modelo="sonnet", usd=0.05)])
+        t.ficha = self.FICHA
+        filas = recorrido(t)["cabeza"]
+        self.assertEqual((filas[1].clave, filas[1].estado, filas[1].usd, filas[1].quien), ("ficha", "hecha", 0.05, "Sonnet"))
+        self.assertEqual((filas[2].clave, filas[2].estado), ("puerta", "hecha"))
+
+    def test_descartada_antes_de_aprobar(self):
+        t = tarea("descartada")
+        t.ficha = self.FICHA
+        self.assertEqual(self.claves(t)[2], ("puerta", "omitida"))
+
+    def test_sin_ficha_no_hay_estaciones_nuevas(self):
+        self.assertEqual([c for c, _ in self.claves(tarea("en_curso"))], ["vos", "dev", "tests", "qa", "pr", "vos"])
+
+
 class EnVivo(unittest.TestCase):
     def pares(self, t):
         return [(e.clave, e.estado) for e in recorrido(t)["cabeza"]]
@@ -244,6 +273,34 @@ class LectorTest(unittest.TestCase):
         self.gh.prs = lambda repo: [{"number": 9, "state": "open", "draft": False, "merged_at": None, "head": {"ref": "agent/5", "sha": "abc1234" + "0" * 33}}]
         self.lector.invalidar()
         self.assertEqual(self.lector.tareas("o/r")[0].riesgo["nivel"], "bajo")
+
+    def ficha_comentario(self, titulo="Algo", cuerpo="cuerpo"):
+        from app.panel import ficha as ficha_mod
+        datos = {"v": 1, "que": "Algo", "prueba": ["Se ve"], "dudas": [], "alcance": [], "complejidad": "baja", "sugerido": "haiku",
+                 "grande": False, "modelo": "haiku", "pedido": ficha_mod.huella(titulo, cuerpo)}
+        return {"user": BOT, "body": "<!-- stork-ficha:" + base64.b64encode(json.dumps(datos).encode()).decode() + " -->"}
+
+    def test_una_tarea_con_ficha_lista_espera_tu_decision(self):
+        self.gh.lista[0]["labels"] = [{"name": "ficha-lista"}]
+        self.gh.lista[0]["body"] = "cuerpo"
+        self.gh.comentarios = lambda repo, n: [self.ficha_comentario()]
+        self.gh.corridas = lambda repo, **f: []
+        t = self.lector.tareas("o/r")[0]
+        self.assertEqual(t.estado, "ficha_lista")
+        self.assertTrue(t.ficha["actual"])
+
+    def test_la_ficha_queda_desactualizada_si_el_issue_cambio(self):
+        self.gh.lista[0]["labels"] = [{"name": "ficha-lista"}]
+        self.gh.lista[0]["body"] = "cuerpo editado"
+        self.gh.comentarios = lambda repo, n: [self.ficha_comentario()]
+        self.gh.corridas = lambda repo, **f: []
+        self.assertFalse(self.lector.tareas("o/r")[0].ficha["actual"])
+
+    def test_sin_ficha_no_hay_ficha(self):
+        self.assertIsNone(self.lector.tareas("o/r")[0].ficha)
+
+    def test_ficha_lista_no_pisa_a_bloqueada(self):
+        self.assertEqual(estado_de({"state": "open", "labels": [{"name": "bloqueada"}, {"name": "ficha-lista"}]}, None, False, None, []), "bloqueada")
 
     def test_invalidar_vuelve_a_leer(self):
         self.lector.tareas("o/r")
