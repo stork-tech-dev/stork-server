@@ -6,23 +6,11 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from app.panel import costos
 from app.panel.carril import carril, decision
-from app.panel.lector import ZONA, recorrido
+from app.panel.lector import ZONA, hora
 
 AQUI = Path(__file__).parent
-ESTADOS = {"hecha": "hecha", "activa": "en curso", "pendiente": "pendiente", "omitida": "no hizo falta", "fallo": "falló"}
 PUNTOS = {"hecha": "hecha", "activa": "en curso", "toca": "te toca", "fallo": "falló o riesgo alto",
           "pendiente": "pendiente", "omitida": "no participa"}
-ICONOS = {
-    "vos": '<circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-4 3-6 7-6s7 2 7 6"/>',
-    "arq": '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/>',
-    "dev": '<path d="M8 8l-4 4 4 4M16 8l4 4-4 4"/>',
-    "tests": '<path d="M9 3h6M10 3v6l-5 9a2 2 0 002 3h10a2 2 0 002-3l-5-9V3"/>',
-    "qa": '<circle cx="12" cy="12" r="8"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/>',
-    "sup": '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
-    "ficha": '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M9.5 12h6M9.5 16h6"/>',
-    "puerta": '<rect x="5" y="3" width="14" height="18" rx="1.5"/><circle cx="15" cy="12" r="1"/>',
-    "pr": '<circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="12" r="2.5"/><path d="M6 8.5v7M8.5 6H12a3 3 0 013 3v.5"/>',
-}
 TOCA = ("plan_listo", "pr_listo", "borrador", "bloqueada", "sin_ejecutar", "ficha_lista")
 MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
 
@@ -45,7 +33,7 @@ def _mes(iso):
 def entorno():
     env = Environment(loader=FileSystemLoader(AQUI / "plantillas"), autoescape=select_autoescape(["html"]))
     env.filters.update({"usd": _usd, "fecha": _fecha, "mes": _mes})
-    env.globals.update({"ICONOS": ICONOS, "ESTADOS": ESTADOS, "PUNTOS": PUNTOS, "costo_total": lambda t: costos.total(t.pasos)})
+    env.globals.update({"PUNTOS": PUNTOS, "costo_total": lambda t: costos.total(t.pasos)})
     return env
 
 
@@ -91,11 +79,48 @@ def ctx_planta(lector, repo, hoy):
             "en_curso": bool(de("en_curso"))}
 
 
+ETAPAS = {"ficha": "Ficha", "arquitecto": "Arquitecto", "programar": "Dev", "qa": "QA", "supervisor": "Supervisor"}
+
+
+def _duracion(ms):
+    if not isinstance(ms, (int, float)) or ms <= 0:
+        return ""
+    s = round(ms / 1000)
+    return f"{s // 60} min {s % 60:02d} s" if s >= 60 else f"{s} s"
+
+
+def _orden(p):
+    """Los pasos de una corrida comparten la hora: se ordenan por cómo corre el motor (el supervisor va antes del intento 3)."""
+    fijo = {"ficha": -2, "arquitecto": -1, "supervisor": 5.5}
+    turno = fijo.get(p["etapa"], p["intento"] * 2 + (p["etapa"] == "qa"))
+    return (p.get("hora") or "", p["parte"], turno)
+
+
+def _linea(pasos):
+    filas = []
+    for p in sorted(pasos, key=_orden):
+        partes = [ETAPAS.get(p["etapa"], p["etapa"].capitalize())]
+        if p["parte"]:
+            partes.append(f"parte {p['parte']}")
+        if p["etapa"] in ("programar", "qa"):
+            partes.append(f"intento {p['intento']}")
+        momento = f"{_fecha(p.get('hora'))} {hora(p.get('hora'))}".strip()
+        datos = [p.get("resultado"), p.get("modelo"), _usd(p["usd"]), _duracion(p.get("ms"))]
+        detalle = p.get("detalle")
+        filas.append({"hora": momento, "titulo": " · ".join(partes), "datos": " · ".join(d for d in datos if d),
+                      "fallo": p.get("resultado") == "fallo", "detalle": detalle[:1500] if isinstance(detalle, str) else ""})
+        if p["etapa"] == "programar" and p.get("resultado") == "ok":
+            titulo = " · ".join(["Tests"] + partes[1:-1])
+            filas.append({"hora": momento, "titulo": titulo, "datos": "en verde", "fallo": False, "detalle": ""})
+    return filas
+
+
 def ctx_tarea(lector, repo, n):
     t = lector.tarea(repo, n)
     if not t:
         return None
-    return {"t": t, "r": recorrido(t), "total": costos.total(t.pasos), "pasos": t.pasos}
+    return {"t": t, "carril": carril(t), "decision": decision(t) if t.estado in TOCA else None,
+            "linea": _linea(t.pasos), "total": costos.total(t.pasos)}
 
 
 def ctx_proyectos(lector):

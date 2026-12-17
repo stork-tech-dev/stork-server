@@ -63,7 +63,8 @@ class Vistas(unittest.TestCase):
         lector = LectorFalso([tarea(7, "pr_listo")])
         html = entorno().get_template("tarea.html").render(csrf="tok", aviso="", aviso_github="", refrescar=False, pagina="tareas",
                                                            **ctx_tarea(lector, "o/r", 7))
-        self.assertNotIn("Riesgo", html)
+        self.assertNotIn("Riesgo alto", html)
+        self.assertNotIn("Riesgo bajo", html)
 
     def test_el_motivo_se_escapa(self):
         riesgo = {"nivel": "alto", "motivos": ["<script>x</script>"], "sha": "abc1234", "modo": "sombra", "fusion": False}
@@ -123,7 +124,7 @@ class Vistas(unittest.TestCase):
         self.assertIn('name="accion" value="h"', planta)      # sin ejecutar: Ejecutar con Haiku
         self.assertIn('name="accion" value="p"', planta)      # sin ejecutar: que la planifique el arquitecto
         self.assertIn('name="csrf" value="tok"', planta)
-        self.assertIn("Parte 2: Pantalla", env.get_template("tarea.html").render(**comun, **paginas["tarea.html"]))
+        self.assertIn("parte 1 de 2 · Modelo", env.get_template("tarea.html").render(**comun, **paginas["tarea.html"]))
 
     def grupos(self, lector, repo="", hoy="2026-12-16"):
         return {clave: [i["t"].numero for i in items] for clave, _, items in ctx_planta(lector, repo, hoy)["grupos"]}
@@ -166,6 +167,27 @@ class Vistas(unittest.TestCase):
 
     def test_la_planta_vacia(self):
         self.assertIn("Todavía no hay tareas.", self.planta(LectorFalso([])))
+
+    def test_linea_de_tiempo_en_orden_con_duracion_y_detalle(self):
+        pasos = [dict(P, resultado="fallo", ms=185000), dict(P, intento=3, ms=45000),
+                 dict(P, etapa="supervisor", intento=0, resultado="intentar", detalle="Revisar el <b>import</b>", ms=0)]
+        t = replace(tarea(7, "pr_listo"), pasos=pasos)
+        linea = ctx_tarea(LectorFalso([t]), "o/r", 7)["linea"]
+        self.assertEqual([f["titulo"] for f in linea], ["Dev · intento 1", "Supervisor", "Dev · intento 3", "Tests"])
+        self.assertEqual([f["fallo"] for f in linea], [True, False, False, False])
+        self.assertIn("3 min 05 s", linea[0]["datos"])
+        self.assertIn("45 s", linea[2]["datos"])
+        self.assertNotRegex(linea[1]["datos"], r"\d s$")
+        html = self.pagina(t)
+        self.assertIn("Revisar el &lt;b&gt;import&lt;/b&gt;", html)
+
+    def test_un_detalle_que_no_es_texto_se_ignora(self):
+        t = replace(tarea(7, "pr_listo"), pasos=[dict(P, detalle={"x": 1})])
+        self.assertEqual(ctx_tarea(LectorFalso([t]), "o/r", 7)["linea"][0]["detalle"], "")
+
+    def test_que_te_toca_solo_si_hay_algo(self):
+        self.assertIn("Qué te toca", self.pagina(tarea(7, "bloqueada")))
+        self.assertNotIn("Qué te toca", self.pagina(tarea(7, "en_curso")))
 
     def test_filtros(self):
         env = entorno()
