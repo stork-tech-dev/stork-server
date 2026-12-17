@@ -40,12 +40,12 @@ class Carril(unittest.TestCase):
         pasos = [dict(P, parte=1), dict(P, etapa="qa", parte=1, resultado="aprobado")]
         c = carril(replace(tarea(5, "en_curso", plan=plan), pasos=pasos))
         self.assertEqual(c["parte"], "parte 2 de 2 · Pantalla")
-        self.assertEqual([p.titulo for p in c["puntos"]][:3], ["Ficha", "Arquitecto", "Tu OK"])
+        self.assertEqual([p.titulo for p in c["puntos"]][:3], ["Ficha", "Plan", "Tu OK"])
 
     def test_el_supervisor_solo_si_participo(self):
         t = replace(tarea(6, "pr_listo"), pasos=[P, dict(P, etapa="supervisor", intento=0, resultado="intentar")])
-        self.assertIn(("Supervisor", "hecha"), estados(t))
-        self.assertNotIn("Supervisor", [p for p, _ in estados(tarea(1, "pr_listo"))])
+        self.assertIn(("Sup.", "hecha"), estados(t))
+        self.assertNotIn("Sup.", [p for p, _ in estados(tarea(1, "pr_listo"))])
 
     def test_estados_con_texto_fijo(self):
         for estado, texto in (("integrada", "Fusionada"), ("descartada", "Descartada"), ("en_cola", "En cola"),

@@ -29,7 +29,7 @@ class Panel(unittest.TestCase):
 
     def csrf(self):
         import re
-        return re.search(r'name="csrf" value="([^"]+)"', self.http.get("/tareas").text).group(1)
+        return re.search(r'name="csrf" value="([^"]+)"', self.http.get("/").text).group(1)
 
     def accion(self, **datos):
         return self.http.post("/accion", content=urlencode(datos), headers={"content-type": "application/x-www-form-urlencoded"}, follow_redirects=False)
@@ -45,7 +45,7 @@ class Panel(unittest.TestCase):
         self.assertEqual(r.status_code, 200)
         cookie = self.http.cookies  # el cliente la guardó
         self.assertTrue(cookie)
-        self.assertIn("Hola", r.text)
+        self.assertIn("Nueva tarea", r.text)
         cabecera = self.http.post("/login", content=urlencode({"clave": CLAVE}), headers={"content-type": "application/x-www-form-urlencoded"},
                                   follow_redirects=False).headers["set-cookie"]
         for pedazo in ("HttpOnly", "Secure", "SameSite=strict"):
@@ -81,11 +81,16 @@ class Panel(unittest.TestCase):
 
     def test_html_del_titulo_se_escapa(self):
         self.entrar()
-        self.assertNotIn("<b>x</b>", self.http.get("/tareas").text)
+        self.assertNotIn("<b>x</b>", self.http.get("/").text)
+
+    def test_tareas_redirige_a_la_planta(self):
+        self.entrar()
+        r = self.http.get("/tareas?repo=o%2Fr", follow_redirects=False)
+        self.assertEqual((r.status_code, r.headers["location"]), (303, "/?repo=o%2Fr"))
 
     def test_cabeceras_de_seguridad(self):
         self.entrar()
-        h = self.http.get("/tareas").headers
+        h = self.http.get("/").headers
         self.assertIn("default-src 'none'", h["content-security-policy"])
         self.assertEqual((h["x-frame-options"], h["cache-control"]), ("DENY", "no-store"))
 
@@ -103,7 +108,7 @@ class Panel(unittest.TestCase):
 
     def test_la_csp_deja_los_estilos_en_linea_pero_no_scripts(self):
         self.entrar()
-        csp = self.http.get("/tareas").headers["content-security-policy"]
+        csp = self.http.get("/").headers["content-security-policy"]
         self.assertIn("style-src-attr 'unsafe-inline'", csp)
         self.assertNotIn("script-src", csp)
         self.assertIn("default-src 'none'", csp)
@@ -125,7 +130,7 @@ class Panel(unittest.TestCase):
         self.entrar()
         r = self.nueva(csrf=self.csrf())
         self.assertEqual(r.status_code, 303)
-        self.assertTrue(r.headers["location"].startswith("/tareas?aviso="))
+        self.assertTrue(r.headers["location"].startswith("/?aviso="))
         crear = [x for x in self.gh.llamadas if x[0] == "crear"][0]
         self.assertEqual((crear[1], crear[2], crear[4]), ("o/r", "Arreglar el login", ["dev"]))
         self.assertIn("## Criterios de aceptación\n- uno\n- dos", crear[3])

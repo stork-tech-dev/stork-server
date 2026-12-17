@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block cuerpo %}
+<header><h1>Planta</h1>
+  <p class="sub">Hoy {{ corridas }} de {{ tope }} corridas · {{ consumo_hoy|usd }}</p>
+  <div class="acciones" style="margin-top:12px">
+    <a class="btn" href="/tareas/nueva">Nueva tarea</a>
+    <a class="btn2{% if not repo %} activo{% endif %}" href="/">Todos</a>
+    {% for r in repos %}<a class="btn2{% if r == repo %} activo{% endif %}" href="/?repo={{ r|urlencode }}">{{ r }}</a>{% endfor %}
+  </div></header>
+{% for clave, titulo, items in grupos if items %}
+<section class="grupo grupo-{{ clave }}"><h2>{{ titulo }} · {{ items|length }}</h2>
+  {% for i in items %}
+  <article class="fabrica">
+    <div><a class="enlace" href="/tarea/{{ i.t.repo }}/{{ i.t.numero }}">#{{ i.t.numero }} · {{ i.t.titulo }}</a>
+      <span class="mudo">{{ i.t.repo }}</span></div>
+    {{ m.carril(i.carril) }}
+    {% if clave == 'toca' %}{{ m.decidir(i.t, i.decision, csrf) }}{% endif %}
+  </article>
+  {% endfor %}
+</section>
+{% else %}<p class="mudo">Todavía no hay tareas.</p>{% endfor %}
+<p class="mudo">Los costos equivalen al precio de la API; no es lo que se factura en el plan.</p>
+{% endblock %}

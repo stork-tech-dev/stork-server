@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block cuerpo %}
-<header><p class="mudo"><a class="enlace" href="/tareas">← Tareas</a></p><h1>Nueva tarea</h1>
+<header><p class="mudo"><a class="enlace" href="/">← Planta</a></p><h1>Nueva tarea</h1>
   <p class="sub">Hoy van {{ corridas }} de {{ tope }} corridas.</p></header>
 <form method="post" action="/tareas/nueva" class="tarjeta">
   <input type="hidden" name="csrf" value="{{ csrf }}">

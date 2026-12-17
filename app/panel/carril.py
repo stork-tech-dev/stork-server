@@ -61,11 +61,11 @@ def carril(t):
     u = _ultimas(filas)
     puntos = [_punto("ficha", "Ficha", u.get("ficha"))]
     if "arq" in u:
-        puntos.append(_punto("arq", "Arquitecto", u["arq"]))
+        puntos.append(_punto("arq", "Plan", u["arq"]))
     puntos.append(_punto("ok", "Tu OK", u.get("puerta") or u.get("aprobacion")))
     puntos += [_punto(c, n, u.get(c)) for c, n in (("dev", "Dev"), ("tests", "Tests"), ("qa", "QA"))]
     if "sup" in u and u["sup"].estado != "omitida":
-        puntos.append(_punto("sup", "Supervisor", u["sup"]))
+        puntos.append(_punto("sup", "Sup.", u["sup"]))
     puntos.append(Punto("riesgo", "Riesgo", _riesgo(t)))
     puntos.append(Punto("merge", "Merge") if t.estado == "descartada" else _punto("merge", "Merge", u.get("merge")))
     return {"puntos": puntos, "actual": _actual(t, puntos), "parte": parte}

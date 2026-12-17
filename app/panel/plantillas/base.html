@@ -10,8 +10,8 @@
 <body><div class="marco">
 {% if pagina != 'login' %}
 <nav class="menu" aria-label="Secciones"><div class="marca">Stork <span style="color:var(--acento)">Agents</span></div>
-{% for clave, texto in [('inicio','Inicio'),('tareas','Tareas'),('proyectos','Proyectos'),('consumo','Consumo')] %}
-<a href="{{ '/' if clave == 'inicio' else '/' ~ clave }}" {% if pagina == clave %}aria-current="page"{% endif %}>{{ texto }}</a>{% endfor %}
+{% for clave, texto in [('planta','Planta'),('proyectos','Proyectos'),('consumo','Consumo')] %}
+<a href="{{ '/' if clave == 'planta' else '/' ~ clave }}" {% if pagina == clave %}aria-current="page"{% endif %}>{{ texto }}</a>{% endfor %}
 <div class="sep"></div>
 <form method="post" action="/salir"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit">Salir</button></form></nav>
 {% endif %}

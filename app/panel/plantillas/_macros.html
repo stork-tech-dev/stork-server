@@ -79,3 +79,20 @@
 {%- endfor %}
 {%- if r.cierre %}{{ recorrido(r.cierre, 'Cierre de la tarea') }}{% endif %}
 {%- endmacro %}
+
+{% macro carril(c) -%}
+<ol class="puntos" aria-label="Estaciones">
+{%- for p in c.puntos %}<li class="p-{{ p.estado }}"><i{% if p.estado == 'activa' %} class="pulso"{% endif %} aria-hidden="true"></i>
+<span>{{ p.titulo }}<span class="solo-lector">, {{ PUNTOS[p.estado] }}</span></span></li>{% endfor -%}
+</ol>
+<p class="actual">{{ c.actual }}{% if c.parte %} · {{ c.parte }}{% endif %}</p>
+{%- endmacro %}
+
+{% macro decidir(t, d, csrf, ver_ficha=true) -%}
+<div class="decidir">
+  <p>{{ riesgo(t.riesgo) }} {{ d.motivo }}</p>
+  {% if d.si %}<p class="mudo">Tu sí: {{ d.si }}.</p>{% endif %}
+  {% if ver_ficha and t.estado == 'ficha_lista' %}<a class="btn2" href="/tarea/{{ t.repo }}/{{ t.numero }}">Ver ficha</a>{% endif %}
+  {{ acciones(t, csrf) }}
+</div>
+{%- endmacro %}

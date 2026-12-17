@@ -1,8 +1,9 @@
 import re
 import unittest
+from dataclasses import replace
 
-from ayudas import LectorFalso, PR, tarea
-from app.panel.vistas import ctx_consumo, ctx_inicio, ctx_proyecto, ctx_proyectos, ctx_tarea, ctx_tareas, entorno
+from ayudas import LectorFalso, P, PR, tarea
+from app.panel.vistas import ctx_consumo, ctx_planta, ctx_proyecto, ctx_proyectos, ctx_tarea, entorno
 
 FICHA = {"que": "Hacer algo", "prueba": ["Se ve"], "dudas": ["¿Cuál?"], "alcance": ["a.py"], "complejidad": "media",
          "sugerido": "sonnet", "grande": True, "modelo": "sonnet", "pedido": "0123456789abcdef", "actual": True}
@@ -13,16 +14,6 @@ class Vistas(unittest.TestCase):
         self.lector = LectorFalso([tarea(1, "pr_listo", pr={"number": 9, "draft": False, "merged_at": None}), tarea(2, "en_curso"),
                                    tarea(3, "integrada", cerrada="2026-12-16T14:00:00Z"), tarea(4, "bloqueada"), tarea(5, "en_cola")])
 
-    def test_inicio_separa_lo_que_te_toca(self):
-        ctx = ctx_inicio(self.lector)
-        self.assertEqual(sorted(t.numero for t in ctx["te_toca"]), [1, 4])
-        self.assertEqual([t.numero for t, _ in ctx["en_curso"]], [2])
-        self.assertEqual((ctx["corridas"], ctx["tope"]), (4, 10))
-
-    def test_tareas_columnas_y_filtro(self):
-        cols = ctx_tareas(self.lector, "")["columnas"]
-        self.assertEqual([n for n, _ in cols], ["En cola", "En curso", "Te toca", "Integradas"])
-        self.assertEqual(ctx_tareas(self.lector, "otro/repo")["columnas"][0][1], [])
 
     def test_proyecto_historial_y_filtro_por_mes(self):
         self.assertEqual([t.numero for t in ctx_proyecto(self.lector, "o/r", "2026-12")["hechas"]], [3])
@@ -36,8 +27,7 @@ class Vistas(unittest.TestCase):
 
     def test_render_escapa_html(self):
         malo = tarea(7, "bloqueada", titulo="<script>alert(1)</script>")
-        env = entorno()
-        html = env.get_template("tareas.html").render(**ctx_tareas(LectorFalso([malo]), ""), aviso="", csrf="c", pagina="tareas", refrescar=False)
+        html = self.planta(LectorFalso([malo]))
         self.assertNotIn("<script>alert(1)</script>", html)
         self.assertIn("&lt;script&gt;", html)
 
@@ -108,15 +98,6 @@ class Vistas(unittest.TestCase):
         html = self.pagina(tarea(7, "ficha_lista", ficha={**FICHA, "que": "<script>x</script>"}))
         self.assertNotIn("<script>x", html)
 
-    def test_ficha_lista_esta_en_te_toca(self):
-        columnas = dict(ctx_tareas(LectorFalso([tarea(7, "ficha_lista")]), "")["columnas"])
-        self.assertEqual([t.numero for t, _ in columnas["Te toca"]], [7])
-
-    def test_sin_ejecutar_esta_en_cola_y_te_toca(self):
-        lector = LectorFalso([tarea(9, "sin_ejecutar")])
-        self.assertEqual([t.numero for t in ctx_inicio(lector)["te_toca"]], [9])
-        columnas = dict(ctx_tareas(lector, "")["columnas"])
-        self.assertEqual([t.numero for t, _ in columnas["En cola"]], [9])
 
     def test_renderizan_todas_las_paginas(self):
         pr = PR
@@ -127,8 +108,7 @@ class Vistas(unittest.TestCase):
         env = entorno()
         comun = dict(csrf="tok", aviso="", aviso_github="", refrescar=False)
         paginas = {"login.html": {"pagina": "login"},
-                   "inicio.html": {**ctx_inicio(lector), "pagina": "inicio"},
-                   "tareas.html": {**ctx_tareas(lector, ""), "pagina": "tareas"},
+                   "planta.html": {**ctx_planta(lector, "", "2026-12-16"), "pagina": "planta"},
                    "tarea.html": {**ctx_tarea(lector, "o/r", 2), "pagina": "tareas"},
                    "proyectos.html": {**ctx_proyectos(lector), "pagina": "proyectos"},
                    "proyecto.html": {**ctx_proyecto(lector, "o/r", ""), "pagina": "proyectos"},
@@ -136,14 +116,56 @@ class Vistas(unittest.TestCase):
         for nombre, ctx in paginas.items():
             html = env.get_template(nombre).render(**comun, **ctx)
             self.assertIn("</html>", html, nombre)
-        inicio = env.get_template("inicio.html").render(**comun, **paginas["inicio.html"])
-        self.assertIn('name="accion" value="m"', inicio)      # PR listo: botón Mergear
-        self.assertIn('name="accion" value="e"', inicio)      # plan listo: Ejecutar
-        self.assertIn('name="accion" value="r"', inicio)      # bloqueada: Reintentar
-        self.assertIn('name="accion" value="h"', inicio)      # sin ejecutar: Ejecutar con Haiku
-        self.assertIn('name="accion" value="p"', inicio)      # sin ejecutar: que la planifique el arquitecto
-        self.assertIn('name="csrf" value="tok"', inicio)
+        planta = env.get_template("planta.html").render(**comun, **paginas["planta.html"])
+        self.assertIn('name="accion" value="m"', planta)      # PR listo: botón Mergear
+        self.assertIn('name="accion" value="e"', planta)      # plan listo: Ejecutar
+        self.assertIn('name="accion" value="r"', planta)      # bloqueada: Reintentar
+        self.assertIn('name="accion" value="h"', planta)      # sin ejecutar: Ejecutar con Haiku
+        self.assertIn('name="accion" value="p"', planta)      # sin ejecutar: que la planifique el arquitecto
+        self.assertIn('name="csrf" value="tok"', planta)
         self.assertIn("Parte 2: Pantalla", env.get_template("tarea.html").render(**comun, **paginas["tarea.html"]))
+
+    def grupos(self, lector, repo="", hoy="2026-12-16"):
+        return {clave: [i["t"].numero for i in items] for clave, _, items in ctx_planta(lector, repo, hoy)["grupos"]}
+
+    def planta(self, lector, hoy="2026-12-16"):
+        return entorno().get_template("planta.html").render(csrf="tok", aviso="", aviso_github="", refrescar=False,
+                                                            pagina="planta", **ctx_planta(lector, "", hoy))
+
+    def test_la_planta_agrupa(self):
+        self.assertEqual(self.grupos(self.lector), {"toca": [1, 4], "marcha": [2], "cola": [5], "hechas": [3]})
+        ctx = ctx_planta(self.lector, "", "2026-12-16")
+        self.assertEqual((ctx["corridas"], ctx["tope"], ctx["en_curso"]), (4, 10, True))
+
+    def test_las_terminadas_de_otro_dia_no_aparecen(self):
+        self.assertEqual(self.grupos(self.lector, hoy="2026-12-17")["hechas"], [])
+
+    def test_consumo_de_hoy(self):
+        self.assertAlmostEqual(ctx_planta(self.lector, "", "2026-12-17")["consumo_hoy"], 0.95)
+        self.assertEqual(ctx_planta(self.lector, "", "2026-12-16")["consumo_hoy"], 0)
+
+    def test_te_toca_primero_la_que_mas_espera(self):
+        vieja = replace(tarea(8, "bloqueada"), pasos=[dict(P, hora="2026-12-17T08:00:00+00:00")])
+        nueva = tarea(9, "bloqueada")
+        self.assertEqual(self.grupos(LectorFalso([nueva, vieja]))["toca"], [8, 9])
+
+    def test_filtro_por_proyecto(self):
+        self.assertEqual(ctx_planta(self.lector, "o/r", "2026-12-16")["repo"], "o/r")
+        self.assertEqual(ctx_planta(self.lector, "otro/repo", "2026-12-16")["repo"], "")
+
+    def test_la_planta_muestra_botones_solo_en_te_toca(self):
+        lector = LectorFalso([tarea(1, "pr_listo"), tarea(4, "bloqueada"), tarea(5, "plan_listo", plan=[{"titulo": "a"}]),
+                              tarea(8, "sin_ejecutar"), tarea(9, "ficha_lista", ficha=FICHA)])
+        html = self.planta(lector)
+        for accion in "merhpad":
+            self.assertIn(f'name="accion" value="{accion}"', html)
+        self.assertIn('name="csrf" value="tok"', html)
+        self.assertIn("Ver ficha", html)
+        self.assertIn("Tu sí: Construir con Sonnet.", html)
+        self.assertNotIn('name="accion"', self.planta(LectorFalso([tarea(2, "en_curso")])))
+
+    def test_la_planta_vacia(self):
+        self.assertIn("Todavía no hay tareas.", self.planta(LectorFalso([])))
 
     def test_filtros(self):
         env = entorno()

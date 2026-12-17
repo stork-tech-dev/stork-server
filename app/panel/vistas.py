@@ -5,10 +5,13 @@ from pathlib import Path
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from app.panel import costos
+from app.panel.carril import carril, decision
 from app.panel.lector import ZONA, recorrido
 
 AQUI = Path(__file__).parent
 ESTADOS = {"hecha": "hecha", "activa": "en curso", "pendiente": "pendiente", "omitida": "no hizo falta", "fallo": "falló"}
+PUNTOS = {"hecha": "hecha", "activa": "en curso", "toca": "te toca", "fallo": "falló o riesgo alto",
+          "pendiente": "pendiente", "omitida": "no participa"}
 ICONOS = {
     "vos": '<circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-4 3-6 7-6s7 2 7 6"/>',
     "arq": '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/>',
@@ -42,7 +45,7 @@ def _mes(iso):
 def entorno():
     env = Environment(loader=FileSystemLoader(AQUI / "plantillas"), autoescape=select_autoescape(["html"]))
     env.filters.update({"usd": _usd, "fecha": _fecha, "mes": _mes})
-    env.globals.update({"ICONOS": ICONOS, "ESTADOS": ESTADOS, "costo_total": lambda t: costos.total(t.pasos)})
+    env.globals.update({"ICONOS": ICONOS, "ESTADOS": ESTADOS, "PUNTOS": PUNTOS, "costo_total": lambda t: costos.total(t.pasos)})
     return env
 
 
@@ -51,30 +54,41 @@ def _todas(lector, repo=""):
     return [t for r in repos for t in lector.tareas(r)]
 
 
-def _puntos(t):
-    r = recorrido(t)
-    return [e.estado for e in r["cabeza"] + [x for _, f in r["partes"] for x in f] + r["cierre"]]
-
-
 def ctx_nueva(lector):
     return {"repos": sorted(lector.repos), "corridas": sum(lector.corridas_hoy(r) for r in lector.repos),
             "tope": lector.max_por_dia}
 
 
-def ctx_inicio(lector):
-    todas = _todas(lector)
-    return {"te_toca": [t for t in todas if t.estado in TOCA],
-            "en_curso": [(t, recorrido(t)) for t in todas if t.estado == "en_curso"],
-            "corridas": sum(lector.corridas_hoy(r) for r in lector.repos), "tope": lector.max_por_dia,
-            "repos": sorted(lector.repos)}
+def _momento(iso):
+    return datetime.fromisoformat(iso.replace("Z", "+00:00"))
 
 
-def ctx_tareas(lector, repo):
+def _dia(iso):
+    return _momento(iso).astimezone(ZONA).strftime("%Y-%m-%d") if iso else ""
+
+
+def _espera_desde(t):
+    return max((_momento(p["hora"]) for p in t.pasos if p.get("hora")), default=_momento(t.creada))
+
+
+def ctx_planta(lector, repo, hoy):
+    repo = repo if repo in lector.repos else ""
     todas = _todas(lector, repo)
-    def columna(*estados):
-        return [(t, _puntos(t)) for t in todas if t.estado in estados]
-    return {"columnas": [("En cola", columna("en_cola", "sin_ejecutar")), ("En curso", columna("en_curso")), ("Te toca", columna(*TOCA)),
-                         ("Integradas", columna("integrada"))], "repo": repo, "repos": sorted(lector.repos)}
+
+    def de(*estados):
+        return [t for t in todas if t.estado in estados]
+
+    grupos = [("toca", "Te toca", sorted(de(*TOCA), key=_espera_desde)),
+              ("marcha", "En marcha", sorted(de("en_curso"), key=lambda t: t.creada, reverse=True)),
+              ("cola", "En cola", sorted(de("en_cola"), key=lambda t: t.creada)),
+              ("hechas", "Terminadas hoy", sorted((t for t in de("integrada", "descartada") if _dia(t.cerrada) == hoy),
+                                                  key=lambda t: t.cerrada, reverse=True))]
+    return {"grupos": [(clave, titulo, [{"t": t, "carril": carril(t), "decision": decision(t)} for t in ts])
+                       for clave, titulo, ts in grupos],
+            "repo": repo, "repos": sorted(lector.repos), "tope": lector.max_por_dia,
+            "corridas": sum(lector.corridas_hoy(r) for r in lector.repos),
+            "consumo_hoy": sum(p["usd"] for t in todas for p in t.pasos if _dia(p.get("hora")) == hoy),
+            "en_curso": bool(de("en_curso"))}
 
 
 def ctx_tarea(lector, repo, n):

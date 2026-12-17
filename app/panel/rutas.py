@@ -91,11 +91,19 @@ def crear_panel(config, gh, tg, lector, sesiones, limitador, ahora):
             if ctx is None:
                 return HTMLResponse("No existe esa tarea.", status_code=404, headers=CABECERAS)
             return pagina(plantilla, request, s, aviso=request.query_params.get("aviso", "")[:200],
-                          refrescar=refrescar and bool(ctx.get("en_curso") or ctx.get("columnas")), pagina=pagina_clave, **ctx)
+                          refrescar=refrescar and bool(ctx.get("en_curso")), pagina=pagina_clave, **ctx)
         return ver
 
-    protegida("/", "inicio.html", lambda r, kw: vistas.ctx_inicio(lector), True, "inicio")
-    protegida("/tareas", "tareas.html", lambda r, kw: vistas.ctx_tareas(lector, r.query_params.get("repo", "")), True, "tareas")
+    protegida("/", "planta.html",
+              lambda r, kw: vistas.ctx_planta(lector, r.query_params.get("repo", ""), ahora().strftime("%Y-%m-%d")),
+              True, "planta")
+
+    @router.get("/tareas")
+    def tareas(request: Request):
+        if not sesion_de(request):
+            return a_login()
+        consulta = request.url.query
+        return RedirectResponse(f"/?{consulta}" if consulta else "/", status_code=303)
     protegida("/proyectos", "proyectos.html", lambda r, kw: vistas.ctx_proyectos(lector), False, "proyectos")
     protegida("/consumo", "consumo.html", lambda r, kw: vistas.ctx_consumo(lector), False, "consumo")
 
@@ -107,7 +115,7 @@ def crear_panel(config, gh, tg, lector, sesiones, limitador, ahora):
         ctx = vistas.ctx_tarea(lector, f"{dueno}/{repo}", numero)
         if not ctx:
             return HTMLResponse("No existe esa tarea.", status_code=404, headers=CABECERAS)
-        return pagina("tarea.html", request, s, aviso=request.query_params.get("aviso", "")[:200], pagina="tareas", **ctx)
+        return pagina("tarea.html", request, s, aviso=request.query_params.get("aviso", "")[:200], pagina="planta", **ctx)
 
     @router.get("/proyecto/{dueno}/{repo}")
     def proyecto(request: Request, dueno: str, repo: str):
@@ -121,7 +129,7 @@ def crear_panel(config, gh, tg, lector, sesiones, limitador, ahora):
 
     def formulario(sesion, aviso="", valores=None):
         html = env.get_template("nueva.html").render(csrf=sesion["csrf"], aviso=aviso, aviso_github=lector.aviso, refrescar=False,
-                                                     pagina="tareas", valores=valores or {}, **vistas.ctx_nueva(lector))
+                                                     pagina="planta", valores=valores or {}, **vistas.ctx_nueva(lector))
         return HTMLResponse(html, headers=CABECERAS)
 
     @router.get("/tareas/nueva")
@@ -148,7 +156,7 @@ def crear_panel(config, gh, tg, lector, sesiones, limitador, ahora):
         lector.invalidar()
         aviso = (f"Tarea #{issue['number']} creada {nueva_tarea.NOMBRES[modo]}." if creada
                  else f"Ya existía la #{issue['number']}: no se creó otra.")
-        return RedirectResponse(f"/tareas?aviso={quote(aviso)}", status_code=303)
+        return RedirectResponse(f"/?aviso={quote(aviso)}", status_code=303)
 
     @router.post("/accion")
     async def accion(request: Request):
