@@ -46,6 +46,8 @@ def ejecutar(accion, gh, repos, hora):
     if nombre.lower() not in repos:
         raise Rechazado("Repositorio no permitido")
     n = accion.numero
+    if accion.tipo == "n":
+        return Resultado("Cancelado", [])
     if accion.tipo in ("e", "d", "r"):
         issue = gh.issue(nombre, n)
         if "pull_request" in issue:

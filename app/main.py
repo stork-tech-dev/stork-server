@@ -1,5 +1,6 @@
 """Servidor de los botones de Telegram. Sin estado: GitHub es la fuente de verdad."""
 import logging
+import time
 from contextlib import asynccontextmanager
 from datetime import datetime
 from hmac import compare_digest
@@ -16,7 +17,7 @@ from app.telegram import ErrorTelegram, Telegram
 registro = logging.getLogger("stork")
 
 
-def crear_app(config, gh, tg, ahora):
+def crear_app(config, gh, tg, ahora, lector=None):
     @asynccontextmanager
     async def ciclo(_app):
         try:
@@ -60,6 +61,13 @@ def crear_app(config, gh, tg, ahora):
             registro.error("No se pudo responder al botón: %s", error)
         return {"ok": True}
 
+    if config.panel_hash:
+        from app.panel.lector import Lector
+        from app.panel.rutas import crear_panel
+        from app.panel.sesion import Limitador, Sesiones
+        reloj = time.monotonic
+        lector = lector or Lector(gh, config.repos, reloj, max_por_dia=config.max_por_dia)
+        app.include_router(crear_panel(config, gh, tg, lector, Sesiones(config.panel_secreto, time.time), Limitador(reloj), ahora))
     return app
 
 

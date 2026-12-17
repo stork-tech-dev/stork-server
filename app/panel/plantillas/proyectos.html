@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block cuerpo %}
+<header><h1>Proyectos</h1></header>
+<div class="rejilla">
+  {% for p in proyectos %}
+  {% call m.tarjeta(p.repo) %}
+    <div class="fila"><span>Abiertas</span><span class="mono">{{ p.abiertas }}</span></div>
+    <div class="fila"><span>Integradas</span><span class="mono">{{ p.hechas }}</span></div>
+    <div class="fila"><span>Costo acumulado</span><span class="mono">{{ p.costo|usd }}</span></div>
+    <a class="btn2" href="/proyecto/{{ p.repo }}">Ver historial</a>
+  {% endcall %}
+  {% endfor %}
+</div>
+{% endblock %}

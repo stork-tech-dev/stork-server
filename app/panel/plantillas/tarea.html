@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block cuerpo %}
+<header><p class="mudo"><a class="enlace" href="/tareas">← Tareas</a> · {{ t.repo }}</p>
+  <h1>#{{ t.numero }} · {{ t.titulo }}</h1><p class="sub">{{ m.chip(t.estado) }} Creada el {{ t.creada|fecha }} por {{ t.autor }}</p></header>
+{% call m.tarjeta('Recorrido') %}{{ m.recorrido_completo(r) }}{% endcall %}
+{% call m.tarjeta('Qué pasó') %}
+  {% for p in pasos %}
+  <div class="fila"><span>{{ p.etapa|capitalize }}{% if p.parte %} · parte {{ p.parte }}{% endif %}{% if p.intento %} · intento {{ p.intento }}{% endif %}</span>
+    <span class="mono mudo">{{ p.modelo or 'sin dato' }} · {{ p.resultado }}</span></div>
+  {% else %}<p class="mudo">Todavía no hay datos de costo para esta tarea.</p>{% endfor %}
+{% endcall %}
+{% call m.tarjeta('Costo por paso') %}
+  {% set colores = {'haiku': '#7dd3fc', 'sonnet': '#a78bfa', 'opus': '#fbbf24'} %}
+  {% set mayor = (pasos|map(attribute='usd')|max) if pasos else 0 %}
+  {% for p in pasos %}
+    {{ m.barra(p.etapa|capitalize ~ ' · ' ~ (p.modelo or 'sin dato'), p.usd|usd, (100 * p.usd / mayor)|round|int if mayor else 0, colores.get(p.modelo, '')) }}
+  {% endfor %}
+  <div class="fila"><strong>Total</strong><span class="cifra">{{ total|usd }}</span></div>
+  <p class="mudo">Dinero equivalente al precio de la API, no lo facturado.</p>
+{% endcall %}
+{% call m.tarjeta('Acciones') %}{{ m.acciones(t, csrf) }}{% endcall %}
+{% endblock %}

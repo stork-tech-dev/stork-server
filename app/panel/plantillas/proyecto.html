@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block cuerpo %}
+<header><p class="mudo"><a class="enlace" href="/proyectos">← Proyectos</a></p><h1>{{ repo }}</h1>
+  <div class="acciones" style="margin-top:12px">
+    <a class="btn2{% if not mes %} activo{% endif %}" href="/proyecto/{{ repo }}">Todo</a>
+    {% for x in meses %}<a class="btn2{% if x == mes %} activo{% endif %}" href="/proyecto/{{ repo }}?mes={{ x }}">{{ x }}</a>{% endfor %}
+  </div></header>
+<div class="rejilla chica">
+  <section class="tarjeta"><span class="mudo">Tareas hechas</span><span class="cifra">{{ hechas|length }}</span></section>
+  <section class="tarjeta"><span class="mudo">Costo total</span><span class="cifra">{{ total|usd }}</span></section>
+  <section class="tarjeta"><span class="mudo">Promedio por tarea</span><span class="cifra">{{ promedio|usd }}</span></section>
+</div>
+{% call m.tarjeta('Historial') %}
+  {% for t in hechas %}
+  <div class="fila"><div><a class="enlace" href="/tarea/{{ t.repo }}/{{ t.numero }}">#{{ t.numero }} · {{ t.titulo }}</a>
+    <div class="mudo">{{ t.cerrada|fecha }}</div></div>
+    <span class="mono">{{ costo_total(t)|usd }}</span></div>
+  {% else %}<p class="mudo">Todavía no hay tareas integradas en este período.</p>{% endfor %}
+{% endcall %}
+{% endblock %}

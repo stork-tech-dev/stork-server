@@ -1,0 +1,73 @@
+{% macro icono(clave, color, tam=24) -%}
+<svg width="{{ tam }}" height="{{ tam }}" viewBox="0 0 24 24" fill="none" stroke="{{ color }}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{{ ICONOS[clave]|safe }}</svg>
+{%- endmacro %}
+
+{% macro estacion(e) -%}
+<div class="est est-{{ e.estado }}" role="group" aria-label="{{ e.titulo }}, {{ ESTADOS[e.estado] }}" style="--c:{{ e.color }}">
+  <div class="nodo{% if e.estado == 'activa' %} pulso{% endif %}">{{ icono(e.clave, e.color) }}</div>
+  <span class="est-t">{{ e.titulo }}</span>
+  <span class="est-q">{{ e.quien }}&nbsp;</span>
+  <span class="est-m">{{ e.hora }}{% if e.hora and e.usd is not none %} · {% endif %}{% if e.usd is not none %}{{ e.usd|usd }}{% endif %}&nbsp;</span>
+  <span class="est-n est-n-{{ e.estado }}">{{ e.nota or ESTADOS[e.estado] }}</span>
+</div>
+{%- endmacro %}
+
+{% macro recorrido(filas, etiqueta) -%}
+<div class="recorrido" role="region" tabindex="0" aria-label="{{ etiqueta }}"><div>
+{%- for e in filas -%}
+  {%- if not loop.first %}<div class="con con-{{ 'fallo' if filas[loop.index0 - 1].estado == 'fallo' else e.estado }}" aria-hidden="true"></div>{% endif -%}
+  {{ estacion(e) }}
+{%- endfor -%}
+</div></div>
+{%- endmacro %}
+
+{% macro puntos(estados) -%}
+<span aria-hidden="true">{% for s in estados %}<span class="punto {{ s }}{% if s == 'activa' %} pulso{% endif %}"></span>{% endfor %}</span>
+{%- endmacro %}
+
+{% macro barra(nombre, valor, pct, color="") -%}
+<div><div class="fila" style="border:0;padding:0"><span>{{ nombre }}</span><span class="mono mudo">{{ valor }}</span></div>
+<div class="barra"><div style="width:{{ pct }}%;{% if color %}background:{{ color }}{% endif %}"></div></div></div>
+{%- endmacro %}
+
+{% macro tarjeta(titulo) -%}
+<section class="tarjeta"><h2>{{ titulo }}</h2>{{ caller() }}</section>
+{%- endmacro %}
+
+{% macro boton(accion, t, texto, clase="btn", csrf="", sha="") -%}
+<form method="post" action="/accion" style="display:inline"><input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="hidden" name="accion" value="{{ accion }}"><input type="hidden" name="repo" value="{{ t.repo }}">
+<input type="hidden" name="numero" value="{{ t.numero }}"><input type="hidden" name="sha" value="{{ sha }}">
+<button class="{{ clase }}" type="submit">{{ texto }}</button></form>
+{%- endmacro %}
+
+{% macro chip(estado) -%}
+{%- set datos = {'plan_listo': ('Plan para revisar', 'acc'), 'pr_listo': ('PR listo', 'ok'), 'borrador': ('PR en borrador', 'acc'),
+  'bloqueada': ('Bloqueada', 'err'), 'en_curso': ('En curso', 'acc'), 'en_cola': ('En cola', ''), 'integrada': ('Integrada', 'ok'),
+  'descartada': ('Descartada', '')}[estado] -%}
+<span class="chip {{ datos[1] }}">{{ datos[0] }}</span>
+{%- endmacro %}
+
+{% macro acciones(t, csrf) -%}
+<div class="acciones">
+{%- if t.estado == 'plan_listo' %}
+  {{ boton('e', t, 'Ejecutar el plan', 'btn', csrf) }}{{ boton('d', t, 'Descartar', 'btn2', csrf) }}
+{%- elif t.estado == 'pr_listo' %}
+  {{ boton('m', t, 'Mergear', 'btn', csrf, t.pr.head.sha[:7]) }}
+  {% if t.pr.html_url.startswith('https://github.com/') %}<a class="btn2" href="{{ t.pr.html_url }}" rel="noopener noreferrer">Ver PR</a>{% endif %}
+{%- elif t.estado == 'bloqueada' %}
+  {{ boton('r', t, 'Reintentar', 'btn', csrf) }}{{ boton('d', t, 'Descartar', 'btn2', csrf) }}
+{%- elif t.estado == 'borrador' and t.pr.html_url.startswith('https://github.com/') %}
+  <a class="btn2" href="{{ t.pr.html_url }}" rel="noopener noreferrer">Ver el PR en borrador</a>
+{%- else %}<span class="mudo">No hay nada para hacer ahora.</span>
+{%- endif %}
+</div>
+{%- endmacro %}
+
+{% macro recorrido_completo(r) -%}
+{{ recorrido(r.cabeza, 'Recorrido de la tarea') }}
+{%- for titulo, fila in r.partes %}
+<div class="carril"><h2>Parte {{ loop.index }}: {{ titulo }}</h2>{{ recorrido(fila, 'Recorrido de la parte ' ~ loop.index) }}</div>
+{%- endfor %}
+{%- if r.cierre %}{{ recorrido(r.cierre, 'Cierre de la tarea') }}{% endif %}
+{%- endmacro %}

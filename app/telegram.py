@@ -20,6 +20,10 @@ class Telegram:
     def responder(self, callback_id, texto="", alerta=False):
         self._llamar("answerCallbackQuery", callback_query_id=callback_id, text=texto, show_alert=alerta)
 
+    def enviar(self, chat_id, texto, botones):
+        self._llamar("sendMessage", chat_id=chat_id, text=texto, disable_web_page_preview=True,
+                     reply_markup={"inline_keyboard": botones})
+
     def editar(self, chat_id, message_id, texto, botones):
         self._llamar("editMessageText", chat_id=chat_id, message_id=message_id, text=texto,
                      disable_web_page_preview=True, reply_markup={"inline_keyboard": botones})

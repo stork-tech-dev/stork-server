@@ -24,6 +24,16 @@ class Config(unittest.TestCase):
             with self.assertRaises(ValueError, msg=env):
                 desde_entorno(env)
 
+    def test_panel_opcional_y_validado(self):
+        self.assertEqual(desde_entorno(BASE).panel_hash, "")
+        c = desde_entorno({**BASE, "PANEL_PASSWORD_HASH": "scrypt$aa$bb", "PANEL_SESSION_SECRET": "p" * 32, "MAX_POR_DIA": "7"})
+        self.assertEqual((c.panel_hash, c.panel_secreto, c.max_por_dia), ("scrypt$aa$bb", "p" * 32, 7))
+        for malo in [{"PANEL_PASSWORD_HASH": "scrypt$aa$bb"},  # sin secreto de sesión
+                     {"PANEL_PASSWORD_HASH": "scrypt$aa$bb", "PANEL_SESSION_SECRET": "corto"},
+                     {"MAX_POR_DIA": "x"}]:
+            with self.assertRaises(ValueError, msg=malo):
+                desde_entorno({**BASE, **malo})
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -50,5 +50,19 @@ class Github(unittest.TestCase):
             gh.mergear("o/r", 9, "a" * 40)
 
 
+    def test_lecturas(self):
+        http = cliente({("GET", "/repos/o/r/issues"): (200, [{"number": 1}, {"number": 2, "pull_request": {}}]),
+                        ("GET", "/repos/o/r/issues/1/comments"): (200, [{"body": "x"}]),
+                        ("GET", "/repos/o/r/pulls"): (200, [{"number": 9}]),
+                        ("GET", "/repos/o/r/actions/workflows/stork.yml/runs"): (200, {"workflow_runs": [{"id": 5}]}),
+                        ("GET", "/repos/o/r"): (200, {"id": 77})})
+        gh = GitHub("t", http)
+        self.assertEqual(gh.issues("o/r"), [{"number": 1}])
+        self.assertEqual(gh.comentarios("o/r", 1), [{"body": "x"}])
+        self.assertEqual(gh.prs("o/r"), [{"number": 9}])
+        self.assertEqual(gh.corridas("o/r", status="in_progress"), [{"id": 5}])
+        self.assertEqual(gh.id_repo("o/r"), 77)
+
+
 if __name__ == "__main__":
     unittest.main()

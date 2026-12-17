@@ -1,6 +1,6 @@
 # stork-server
 
-Recibe los botones de los avisos de Telegram de Stork Agents y los ejecuta sobre GitHub: ejecutar un plan, descartar o reintentar una tarea y mergear un PR del agente (con confirmación). No guarda estado: GitHub es la fuente de verdad.
+Recibe los botones de los avisos de Telegram de Stork Agents y los ejecuta sobre GitHub: ejecutar un plan, descartar o reintentar una tarea y mergear un PR del agente (con confirmación). Además sirve un panel web (inicio, tareas, proyectos y consumo) con el recorrido de cada tarea y su costo. No guarda estado: GitHub es la fuente de verdad.
 
 ## Variables
 
@@ -9,9 +9,22 @@ Recibe los botones de los avisos de Telegram de Stork Agents y los ejecuta sobre
 | `TELEGRAM_BOT_TOKEN` | Token del bot |
 | `TELEGRAM_USER_ID` | Único usuario de Telegram que puede apretar botones |
 | `TELEGRAM_WEBHOOK_SECRET` | De 32 a 256 caracteres (letras, números, `_`, `-`); va en la ruta del webhook y en la cabecera de Telegram |
-| `GITHUB_TOKEN` | Token fine-grained, solo de los repos permitidos: Issues, Pull requests y Contents en escritura |
+| `GITHUB_TOKEN` | Token fine-grained, solo de los repos permitidos: Issues, Pull requests y Contents en escritura; Actions en lectura (para el panel) |
 | `REPOS` | Lista `dueño/repo` separada por comas |
 | `PUBLIC_URL` | URL https pública del servicio; con ella registra el webhook al arrancar |
+| `PANEL_PASSWORD_HASH` | Hash scrypt de la contraseña del panel. Si falta, el panel queda apagado y los botones siguen andando |
+| `PANEL_SESSION_SECRET` | De 32 a 256 caracteres (letras, números, `_`, `-`); firma la cookie de sesión. Obligatoria si hay hash |
+| `MAX_POR_DIA` | Tope diario de corridas del motor (por defecto 10); solo para mostrar el contador |
+
+## Panel
+
+Para generar el hash sin que la contraseña quede en ningún lado:
+
+```
+docker run --rm -it -v "$PWD:/app" -w /app python:3.12-slim sh -c "pip install -q -r requirements.txt && python -m app.panel.sesion"
+```
+
+Cargá el resultado como `PANEL_PASSWORD_HASH`; el secreto de sesión se puede generar con `openssl rand -hex 32`. Entran solo quienes saben la contraseña: 5 intentos fallidos bloquean 15 minutos y la sesión dura 12 horas. Ejecutar y Reintentar actúan directo; Mergear y Descartar mandan primero una confirmación a Telegram. Los costos son el equivalente al precio de la API, no lo facturado.
 
 Los secretos van solo como variables del servicio, nunca en el repo.
 

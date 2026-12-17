@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block cuerpo %}
+<div class="login"><form method="post" action="/login" class="tarjeta">
+  <h1>Stork <span style="color:var(--acento)">Agents</span></h1>
+  <label for="clave">Contraseña</label>
+  <input id="clave" name="clave" type="password" autocomplete="current-password" autofocus required>
+  <button class="btn" type="submit">Entrar</button>
+</form></div>
+{% endblock %}

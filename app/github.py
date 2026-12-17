@@ -51,3 +51,29 @@ class GitHub:
     def mergear(self, repo, n, sha):
         # GitHub rechaza el merge si la cabeza del PR ya no es `sha`.
         self._pedir("PUT", f"/repos/{repo}/pulls/{n}/merge", json={"sha": sha, "merge_method": "merge"})
+
+    def _lista(self, ruta, params, paginas=3):
+        salida = []
+        for pagina in range(1, paginas + 1):
+            r = self._pedir("GET", ruta, params={**params, "per_page": 100, "page": pagina})
+            items = r.get("workflow_runs", []) if isinstance(r, dict) else r
+            salida += items
+            if len(items) < 100:
+                break
+        return salida
+
+    def issues(self, repo):
+        todas = self._lista(f"/repos/{repo}/issues", {"state": "all", "sort": "updated", "direction": "desc"})
+        return [i for i in todas if "pull_request" not in i]
+
+    def comentarios(self, repo, n):
+        return self._lista(f"/repos/{repo}/issues/{n}/comments", {}, 2)
+
+    def prs(self, repo):
+        return self._lista(f"/repos/{repo}/pulls", {"state": "all", "sort": "updated", "direction": "desc"})
+
+    def corridas(self, repo, **filtros):
+        return self._lista(f"/repos/{repo}/actions/workflows/stork.yml/runs", filtros, 1)
+
+    def id_repo(self, repo):
+        return self._pedir("GET", f"/repos/{repo}")["id"]

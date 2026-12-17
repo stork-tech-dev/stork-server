@@ -12,6 +12,9 @@ class Config:
     github_token: str
     repos: frozenset
     url_publica: str
+    panel_hash: str = ""
+    panel_secreto: str = ""
+    max_por_dia: int = 10
 
 
 def desde_entorno(env=os.environ):
@@ -33,4 +36,13 @@ def desde_entorno(env=os.environ):
     url = pedir("PUBLIC_URL").rstrip("/")
     if not url.startswith("https://"):
         raise ValueError("PUBLIC_URL tiene que ser https")
-    return Config(pedir("TELEGRAM_BOT_TOKEN"), int(usuario), secreto, pedir("GITHUB_TOKEN"), repos, url)
+    panel_hash = (env.get("PANEL_PASSWORD_HASH") or "").strip()
+    panel_secreto = (env.get("PANEL_SESSION_SECRET") or "").strip()
+    if panel_hash and not re.fullmatch(r"[A-Za-z0-9_-]{32,256}", panel_secreto):
+        raise ValueError("PANEL_SESSION_SECRET: de 32 a 256 letras, números, _ o -")
+    try:
+        max_por_dia = int((env.get("MAX_POR_DIA") or "10").strip())
+    except ValueError:
+        raise ValueError("MAX_POR_DIA tiene que ser un número") from None
+    return Config(pedir("TELEGRAM_BOT_TOKEN"), int(usuario), secreto, pedir("GITHUB_TOKEN"), repos, url,
+                  panel_hash, panel_secreto, max_por_dia)

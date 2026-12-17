@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block cuerpo %}
+<header><h1>Consumo</h1><p class="sub">Dinero equivalente al precio de la API, no lo facturado.</p></header>
+<div class="rejilla chica">
+  <section class="tarjeta"><span class="mudo">Corridas de hoy</span><span class="cifra">{{ corridas }} / {{ tope }}</span></section>
+  <section class="tarjeta"><span class="mudo">Total</span><span class="cifra">{{ total|usd }}</span></section>
+  <section class="tarjeta"><span class="mudo">Promedio por tarea</span><span class="cifra">{{ promedio|usd }}</span></section>
+</div>
+<div class="rejilla">
+  {% set colores = {'haiku': '#7dd3fc', 'sonnet': '#a78bfa', 'opus': '#fbbf24'} %}
+  {% for titulo, datos in [('Por modelo', por_modelo), ('Por tipo de paso', por_etapa), ('Por proyecto', por_proyecto)] %}
+  {% call m.tarjeta(titulo) %}
+    {% for nombre, valor in datos.items() %}
+      {{ m.barra(nombre, valor|usd, (100 * valor / total)|round|int if total else 0, colores.get(nombre, '') if titulo == 'Por modelo' else '') }}
+    {% else %}<p class="mudo">Sin datos todavía.</p>{% endfor %}
+  {% endcall %}
+  {% endfor %}
+</div>
+{% call m.tarjeta('Tareas más caras') %}
+  {% for t in mas_caras %}
+  <div class="fila"><a class="enlace" href="/tarea/{{ t.repo }}/{{ t.numero }}">#{{ t.numero }} · {{ t.titulo }}</a>
+    <span class="mono">{{ costo_total(t)|usd }}</span></div>
+  {% else %}<p class="mudo">Sin datos todavía.</p>{% endfor %}
+{% endcall %}
+{% endblock %}

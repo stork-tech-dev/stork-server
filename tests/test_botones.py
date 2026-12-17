@@ -9,6 +9,9 @@ class Botones(unittest.TestCase):
             self.assertEqual(decodificar(codificar(a)), a)
             self.assertLessEqual(len(codificar(a).encode()), 64)
 
+    def test_cancelar_sin_mas(self):
+        self.assertEqual(decodificar(codificar(Accion("n", 1, 2))), Accion("n", 1, 2))
+
     def test_invalidos(self):
         for texto in ["z:1:2:", "m:1:2:ZZZ", "m:1:2", "m:a:2:", "m:1:0:", "m:1:-2:", "", "m:1:2:abcdefgh", "m:1:2:3:4"]:
             with self.assertRaises(ValueError, msg=texto):

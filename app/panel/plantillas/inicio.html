@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block cuerpo %}
+<header><h1>Hola, Agustín</h1><p class="sub">Esto es lo que pasa hoy en {{ repos|join(', ') }}.</p></header>
+<div class="rejilla chica">
+  <section class="tarjeta"><span class="mudo">Te toca</span><span class="cifra">{{ te_toca|length }}</span></section>
+  <section class="tarjeta"><span class="mudo">En curso</span><span class="cifra">{{ en_curso|length }}</span></section>
+  <section class="tarjeta"><span class="mudo">Corridas de hoy</span><span class="cifra">{{ corridas }} / {{ tope }}</span>
+    <div class="barra"><div style="width:{{ (100 * corridas / tope)|round|int if tope else 0 }}%"></div></div></section>
+</div>
+{% call m.tarjeta('Te toca') %}
+  {% for t in te_toca %}
+  <div class="fila">
+    <div>{{ m.chip(t.estado) }} <a class="enlace" href="/tarea/{{ t.repo }}/{{ t.numero }}">#{{ t.numero }} · {{ t.titulo }}</a></div>
+    {{ m.acciones(t, csrf) }}
+  </div>
+  {% else %}<p class="mudo">No hay nada esperándote.</p>{% endfor %}
+{% endcall %}
+{% call m.tarjeta('Ahora mismo') %}
+  {% for t, r in en_curso %}
+  <div><a class="enlace" href="/tarea/{{ t.repo }}/{{ t.numero }}">#{{ t.numero }} · {{ t.titulo }}</a>{{ m.recorrido_completo(r) }}</div>
+  {% else %}<p class="mudo">No hay corridas en curso.</p>{% endfor %}
+{% endcall %}
+<p class="mudo">Los costos equivalen al precio de la API; no es lo que se factura en el plan.</p>
+{% endblock %}

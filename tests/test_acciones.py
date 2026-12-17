@@ -43,6 +43,11 @@ def correr(tipo, gh, sha="", repos=REPOS):
 
 
 class Acciones(unittest.TestCase):
+    def test_cancelar_sin_mas(self):
+        gh = GitHubFalso()
+        r = correr("n", gh)
+        self.assertEqual((r.texto, r.botones, gh.llamadas), ("Cancelado", [], []))
+
     def test_repo_no_permitido(self):
         with self.assertRaisesRegex(Rechazado, "no permitido"):
             correr("e", GitHubFalso(), repos=frozenset({"x/y"}))

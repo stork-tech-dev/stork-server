@@ -3,7 +3,7 @@ import re
 from dataclasses import dataclass
 
 TIPOS = {"e": "ejecutar", "d": "descartar", "r": "reintentar", "m": "mergear",
-         "M": "confirmar el merge", "x": "cancelar"}
+         "M": "confirmar el merge", "x": "cancelar", "n": "cancelar sin más"}
 
 
 @dataclass(frozen=True)
