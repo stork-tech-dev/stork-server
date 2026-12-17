@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block cuerpo %}
+<header><p class="mudo"><a class="enlace" href="/tareas">← Tareas</a></p><h1>Nueva tarea</h1>
+  <p class="sub">Hoy van {{ corridas }} de {{ tope }} corridas.</p></header>
+<form method="post" action="/tareas/nueva" class="tarjeta">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label for="repo">Proyecto</label>
+  <select id="repo" name="repo">{% for r in repos %}<option value="{{ r }}"{% if valores.get('repo') == r %} selected{% endif %}>{{ r }}</option>{% endfor %}</select>
+  <label for="titulo">Título</label>
+  <input id="titulo" name="titulo" type="text" minlength="5" maxlength="90" required value="{{ valores.get('titulo', '') }}">
+  <label for="descripcion">Qué hay que hacer</label>
+  <textarea id="descripcion" name="descripcion" rows="8" maxlength="5000">{{ valores.get('descripcion', '') }}</textarea>
+  <label for="criterios">Criterios de aceptación (uno por línea, opcional)</label>
+  <textarea id="criterios" name="criterios" rows="4">{{ valores.get('criterios', '') }}</textarea>
+  <fieldset><legend>Cómo se hace</legend>
+    {% for v, texto in [('H', 'Con Haiku (lo más barato)'), ('S', 'Con Sonnet'), ('P', 'Que la planifique el arquitecto')] %}
+    <label class="opcion"><input type="radio" name="modo" value="{{ v }}"{% if valores.get('modo', 'H') == v %} checked{% endif %}> {{ texto }}</label>
+    {% endfor %}
+  </fieldset>
+  <div class="acciones">
+    <button class="btn2" type="submit" name="accion" value="espera">Crear sin ejecutar</button>
+    {% if corridas < tope %}<button class="btn" type="submit" name="accion" value="ejecutar">Crear y ejecutar</button>
+    {% else %}<span class="mudo">Ya se usaron las corridas de hoy: solo podés crearla sin ejecutar.</span>{% endif %}
+  </div>
+</form>
+{% endblock %}

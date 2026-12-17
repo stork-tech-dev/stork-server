@@ -55,3 +55,10 @@ h2 { margin:0; font-size:15px; font-weight:600; letter-spacing:.02em; }
 .login { min-height:70vh; display:flex; align-items:center; justify-content:center; width:100%; }
 .login form { width:min(380px,100%); }
 input[type=password] { min-height:44px; border-radius:8px; border:1px solid #3a3a4c; background:#08080d; color:var(--texto); padding:0 12px; width:100%; }
+label { color:var(--mudo); font-size:13px; }
+input[type=text], select, textarea { min-height:44px; border-radius:8px; border:1px solid #3a3a4c; background:#08080d; color:var(--texto); padding:10px 12px; width:100%; }
+textarea { resize:vertical; }
+fieldset { border:1px solid var(--linea); border-radius:8px; display:flex; flex-direction:column; gap:6px; padding:12px; }
+.opcion { color:var(--texto); font-size:15px; display:flex; align-items:center; gap:8px; min-height:44px; }
+.opcion input { width:auto; min-height:0; }
+form.tarjeta { max-width:720px; }

@@ -36,12 +36,18 @@ class Vistas(unittest.TestCase):
         self.assertNotIn("<script>alert(1)</script>", html)
         self.assertIn("&lt;script&gt;", html)
 
+    def test_sin_ejecutar_esta_en_cola_y_te_toca(self):
+        lector = LectorFalso([tarea(9, "sin_ejecutar")])
+        self.assertEqual([t.numero for t in ctx_inicio(lector)["te_toca"]], [9])
+        columnas = dict(ctx_tareas(lector, "")["columnas"])
+        self.assertEqual([t.numero for t, _ in columnas["En cola"]], [9])
+
     def test_renderizan_todas_las_paginas(self):
         pr = PR
         plan = [{"titulo": "Modelo", "modelo": "haiku"}, {"titulo": "Pantalla", "modelo": "sonnet"}]
         lector = LectorFalso([tarea(1, "pr_listo", pr=pr), tarea(2, "en_curso", plan=plan), tarea(3, "integrada", cerrada="2026-12-16T14:00:00Z"),
                               tarea(4, "bloqueada"), tarea(5, "plan_listo", plan=plan), tarea(6, "borrador", pr={**pr, "draft": True}),
-                              tarea(7, "descartada")])
+                              tarea(7, "descartada"), tarea(8, "sin_ejecutar")])
         env = entorno()
         comun = dict(csrf="tok", aviso="", aviso_github="", refrescar=False)
         paginas = {"login.html": {"pagina": "login"},
@@ -58,6 +64,8 @@ class Vistas(unittest.TestCase):
         self.assertIn('name="accion" value="m"', inicio)      # PR listo: botón Mergear
         self.assertIn('name="accion" value="e"', inicio)      # plan listo: Ejecutar
         self.assertIn('name="accion" value="r"', inicio)      # bloqueada: Reintentar
+        self.assertIn('name="accion" value="h"', inicio)      # sin ejecutar: Ejecutar con Haiku
+        self.assertIn('name="accion" value="p"', inicio)      # sin ejecutar: que la planifique el arquitecto
         self.assertIn('name="csrf" value="tok"', inicio)
         self.assertIn("Parte 2: Pantalla", env.get_template("tarea.html").render(**comun, **paginas["tarea.html"]))
 

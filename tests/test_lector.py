@@ -44,6 +44,7 @@ class Estados(unittest.TestCase):
             (self.issue(), None, False, [{"titulo": "a"}], [], "plan_listo"),
             (self.issue(), None, False, [{"titulo": "a"}], [paso("programar")], "en_curso"),
             (self.issue(etiquetas=["dev"]), None, False, None, [], "en_cola"),
+            (self.issue(etiquetas=["espera"]), None, False, None, [], "sin_ejecutar"),
         ]
         for issue, pr_, corre, plan, pasos, esperado in casos:
             self.assertEqual(estado_de(issue, pr_, corre, plan, pasos), esperado)
@@ -146,6 +147,18 @@ class LectorTest(unittest.TestCase):
 
     def test_corridas_hoy_no_cuenta_las_salteadas(self):
         self.assertEqual(self.lector.corridas_hoy("o/r"), 2)
+
+    def test_invalidar_vuelve_a_leer(self):
+        self.lector.tareas("o/r")
+        self.lector.invalidar()
+        self.lector.tareas("o/r")
+        self.assertEqual(self.gh.pedidos.count("issues"), 2)
+
+    def test_una_tarea_sin_ejecutar_es_tarea(self):
+        self.gh.lista.append({"number": 7, "title": "Esperando", "state": "open", "created_at": "2026-12-17T13:00:00Z",
+                              "updated_at": "u1", "user": {"login": "yo"}, "labels": [{"name": "espera"}], "html_url": "u"})
+        estados = {t.numero: t.estado for t in self.lector.tareas("o/r")}
+        self.assertEqual(estados[7], "sin_ejecutar")
 
 
 if __name__ == "__main__":

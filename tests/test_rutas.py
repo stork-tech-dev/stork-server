@@ -108,6 +108,64 @@ class Panel(unittest.TestCase):
         self.assertNotIn("script-src", csp)
         self.assertIn("default-src 'none'", csp)
 
+    def nueva(self, **datos):
+        base = {"repo": "o/r", "titulo": "Arreglar el login", "descripcion": "Que no falle", "criterios": "- uno\n- dos",
+                "modo": "H", "accion": "ejecutar"}
+        return self.http.post("/tareas/nueva", content=urlencode({**base, **datos}),
+                              headers={"content-type": "application/x-www-form-urlencoded"}, follow_redirects=False)
+
+    def test_la_pagina_de_nueva_tarea_pide_sesion_y_se_ve(self):
+        self.assertEqual(self.http.get("/tareas/nueva", follow_redirects=False).status_code, 303)
+        self.entrar()
+        r = self.http.get("/tareas/nueva")
+        self.assertIn("Hoy van 4 de 10 corridas", r.text)
+        self.assertIn('value="espera"', r.text)
+
+    def test_crear_y_ejecutar(self):
+        self.entrar()
+        r = self.nueva(csrf=self.csrf())
+        self.assertEqual(r.status_code, 303)
+        self.assertTrue(r.headers["location"].startswith("/tareas?aviso="))
+        crear = [x for x in self.gh.llamadas if x[0] == "crear"][0]
+        self.assertEqual((crear[1], crear[2], crear[4]), ("o/r", "Arreglar el login", ["dev"]))
+        self.assertIn("## Criterios de aceptación\n- uno\n- dos", crear[3])
+        self.assertEqual(self.lector.invalidaciones, 1)
+
+    def test_crear_sin_ejecutar_y_planificada(self):
+        self.entrar()
+        token = self.csrf()
+        self.nueva(csrf=token, accion="espera", modo="S")
+        self.nueva(csrf=token, titulo="Otra tarea distinta", modo="P")
+        self.assertEqual([x[4] for x in self.gh.llamadas if x[0] == "crear"], [["espera"], ["plan"]])
+
+    def test_sin_token_no_crea(self):
+        self.entrar()
+        self.assertEqual(self.nueva().status_code, 403)
+        self.assertEqual(self.nueva(csrf="malo").status_code, 403)
+        self.assertEqual([x for x in self.gh.llamadas if x[0] == "crear"], [])
+
+    def test_errores_vuelven_al_formulario_con_lo_escrito(self):
+        self.entrar()
+        r = self.nueva(csrf=self.csrf(), titulo="abc", descripcion="mi descripción larga")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("entre 5 y 90", r.text)
+        self.assertIn("mi descripción larga", r.text)
+        self.assertEqual([x for x in self.gh.llamadas if x[0] == "crear"], [])
+
+    def test_repo_ajeno_y_tope(self):
+        self.entrar()
+        token = self.csrf()
+        self.assertIn("no permitido", self.nueva(csrf=token, repo="otro/repo").text)
+        self.gh.n_corridas = 10
+        self.assertIn("10 corridas", self.nueva(csrf=token).text)
+        self.assertEqual([x for x in self.gh.llamadas if x[0] == "crear"], [])
+        self.assertEqual(self.nueva(csrf=token, accion="espera").status_code, 303)
+
+    def test_las_acciones_vacian_el_cache(self):
+        self.entrar()
+        self.accion(accion="e", repo="o/r", numero="1", csrf=self.csrf())
+        self.assertEqual(self.lector.invalidaciones, 1)
+
     def test_panel_apagado_sin_hash(self):
         sin = Config(telegram_token="1:abc", usuario=111, secreto=SECRETO, github_token="ghp", repos=frozenset({"o/r"}),
                      url_publica="https://x.example")

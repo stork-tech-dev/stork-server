@@ -1,6 +1,6 @@
 # stork-server
 
-Recibe los botones de los avisos de Telegram de Stork Agents y los ejecuta sobre GitHub: ejecutar un plan, descartar o reintentar una tarea y mergear un PR del agente (con confirmación). Además sirve un panel web (inicio, tareas, proyectos y consumo) con el recorrido de cada tarea y su costo. No guarda estado: GitHub es la fuente de verdad.
+Recibe los botones de los avisos de Telegram de Stork Agents y los ejecuta sobre GitHub: ejecutar un plan, descartar o reintentar una tarea y mergear un PR del agente (con confirmación). También crea tareas (`/tarea` en Telegram o la página Nueva tarea del panel). Además sirve un panel web (inicio, tareas, proyectos y consumo) con el recorrido de cada tarea y su costo. No guarda estado: GitHub es la fuente de verdad.
 
 ## Variables
 
@@ -27,6 +27,12 @@ docker run --rm -it -v "$PWD:/app" -w /app python:3.12-slim sh -c "pip install -
 Cargá el resultado como `PANEL_PASSWORD_HASH`; el secreto de sesión se puede generar con `openssl rand -hex 32`. Entran solo quienes saben la contraseña: 5 intentos fallidos bloquean 15 minutos y la sesión dura 12 horas. Ejecutar y Reintentar actúan directo; Mergear y Descartar mandan primero una confirmación a Telegram. Los costos son el equivalente al precio de la API, no lo facturado.
 
 Los secretos van solo como variables del servicio, nunca en el repo.
+
+## Nueva tarea
+
+- **Panel:** botón *Nueva tarea* (título, qué hay que hacer, criterios opcionales y cómo se hace: Haiku, Sonnet o planificada por el arquitecto). *Crear sin ejecutar* deja el issue con la etiqueta `espera`; después se ejecuta desde Tareas.
+- **Telegram:** `/tarea Título` y, en las líneas siguientes, qué hay que hacer (solo en el chat privado con el bot). El bot responde una vista previa con botones y no crea nada hasta que toques uno.
+- Con el tope diario de corridas lleno solo se puede crear sin ejecutar. Si ya hay una tarea abierta con el mismo título creada hace menos de 2 minutos, no crea otra.
 
 ## Tests
 

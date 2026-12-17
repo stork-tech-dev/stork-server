@@ -3,6 +3,8 @@ from dataclasses import dataclass
 
 from app.botones import Accion, codificar
 
+LANZAR = {"h": "dev", "s": "dev:sonnet", "p": "plan"}
+
 
 class Rechazado(Exception):
     """No se hace nada; el mensaje se le muestra al usuario."""
@@ -48,7 +50,9 @@ def ejecutar(accion, gh, repos, hora):
     n = accion.numero
     if accion.tipo == "n":
         return Resultado("Cancelado", [])
-    if accion.tipo in ("e", "d", "r"):
+    if accion.tipo in ("H", "S", "P", "E"):
+        raise Rechazado("Esa acción se hace desde el mensaje de la tarea nueva")
+    if accion.tipo in ("e", "d", "r", "h", "s", "p"):
         issue = gh.issue(nombre, n)
         if "pull_request" in issue:
             raise Rechazado("Eso es un PR, no una tarea")
@@ -57,6 +61,10 @@ def ejecutar(accion, gh, repos, hora):
         if accion.tipo == "e":
             gh.poner_etiqueta(nombre, n, "ok")
             return Resultado(f"Ejecutando el plan ({hora})", [])
+        if accion.tipo in LANZAR:
+            gh.quitar_etiqueta(nombre, n, "espera")
+            gh.poner_etiqueta(nombre, n, LANZAR[accion.tipo])
+            return Resultado(f"Ejecutando ({hora})", [])
         if accion.tipo == "d":
             gh.cerrar_issue(nombre, n)
             gh.comentar(nombre, n, "Descartada desde Telegram.")

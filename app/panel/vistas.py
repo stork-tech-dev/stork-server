@@ -18,7 +18,7 @@ ICONOS = {
     "sup": '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
     "pr": '<circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="12" r="2.5"/><path d="M6 8.5v7M8.5 6H12a3 3 0 013 3v.5"/>',
 }
-TOCA = ("plan_listo", "pr_listo", "borrador", "bloqueada")
+TOCA = ("plan_listo", "pr_listo", "borrador", "bloqueada", "sin_ejecutar")
 MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
 
 
@@ -54,6 +54,11 @@ def _puntos(t):
     return [e.estado for e in r["cabeza"] + [x for _, f in r["partes"] for x in f] + r["cierre"]]
 
 
+def ctx_nueva(lector):
+    return {"repos": sorted(lector.repos), "corridas": sum(lector.corridas_hoy(r) for r in lector.repos),
+            "tope": lector.max_por_dia}
+
+
 def ctx_inicio(lector):
     todas = _todas(lector)
     return {"te_toca": [t for t in todas if t.estado in TOCA],
@@ -66,7 +71,7 @@ def ctx_tareas(lector, repo):
     todas = _todas(lector, repo)
     def columna(*estados):
         return [(t, _puntos(t)) for t in todas if t.estado in estados]
-    return {"columnas": [("En cola", columna("en_cola")), ("En curso", columna("en_curso")), ("Te toca", columna(*TOCA)),
+    return {"columnas": [("En cola", columna("en_cola", "sin_ejecutar")), ("En curso", columna("en_curso")), ("Te toca", columna(*TOCA)),
                          ("Integradas", columna("integrada"))], "repo": repo, "repos": sorted(lector.repos)}
 
 

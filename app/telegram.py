@@ -29,4 +29,4 @@ class Telegram:
                      disable_web_page_preview=True, reply_markup={"inline_keyboard": botones})
 
     def registrar_webhook(self, url, secreto):
-        self._llamar("setWebhook", url=url, secret_token=secreto, allowed_updates=["callback_query"])
+        self._llamar("setWebhook", url=url, secret_token=secreto, allowed_updates=["callback_query", "message"])

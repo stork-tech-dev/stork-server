@@ -22,6 +22,10 @@ class LectorFalso:
 
     def __init__(self, tareas):
         self._t = tareas
+        self.invalidaciones = 0
+
+    def invalidar(self):
+        self.invalidaciones += 1
 
     def tareas(self, repo):
         return self._t if repo in self.repos else []
@@ -36,6 +40,17 @@ class LectorFalso:
 class GitHubFalso:
     def __init__(self):
         self.llamadas = []
+        self.n_corridas = 0
+
+    def corridas(self, repo, **filtros):
+        return [{"conclusion": "success"}] * self.n_corridas
+
+    def issues_recientes(self, repo):
+        return []
+
+    def crear_issue(self, repo, titulo, cuerpo, etiquetas):
+        self.llamadas.append(("crear", repo, titulo, cuerpo, etiquetas))
+        return {"number": 35, "html_url": "https://github.com/o/r/issues/35"}
 
     def id_repo(self, repo):
         return 7

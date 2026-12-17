@@ -120,6 +120,23 @@ class Acciones(unittest.TestCase):
         with self.assertRaises(Rechazado):
             correr("M", GitHubFalso(pr=pr()), "")
 
+    def test_lanzar_una_tarea_sin_ejecutar(self):
+        for tipo, etiqueta in (("h", "dev"), ("s", "dev:sonnet"), ("p", "plan")):
+            gh = GitHubFalso()
+            r = correr(tipo, gh)
+            self.assertEqual(gh.llamadas, [("quitar_etiqueta", 27, "espera"), ("poner_etiqueta", 27, etiqueta)])
+            self.assertEqual(r.texto, "Ejecutando (15:30)")
+
+    def test_lanzar_una_tarea_cerrada_no_hace_nada(self):
+        gh = GitHubFalso(issue={"state": "closed"})
+        self.assertEqual(correr("h", gh).texto, "La tarea ya estaba cerrada")
+        self.assertEqual(gh.llamadas, [])
+
+    def test_crear_no_pasa_por_aca(self):
+        for tipo in "HSPE":
+            with self.assertRaises(Rechazado):
+                correr(tipo, GitHubFalso())
+
 
 if __name__ == "__main__":
     unittest.main()

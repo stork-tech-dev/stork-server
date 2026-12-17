@@ -82,6 +82,12 @@ class Panel(unittest.TestCase):
         with self.assertRaises(Rechazado):
             pedir("x", "o/r", 5, "", GH(), TG(), {"o/r"}, 111, "10:00")
 
+    def test_lanzar_actua_directo(self):
+        gh, tg = GH(), TG()
+        pedir("s", "o/r", 5, "", gh, tg, {"o/r"}, 111, "10:00")
+        self.assertEqual(gh.llamadas, [("quitar", "o/r", 5, "espera"), ("etiqueta", "o/r", 5, "dev:sonnet")])
+        self.assertEqual(tg.enviados, [])
+
 
 if __name__ == "__main__":
     unittest.main()

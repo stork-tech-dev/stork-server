@@ -4,12 +4,12 @@ from app.botones import Accion, codificar
 
 
 def pedir(tipo, repo, numero, sha, gh, tg, repos, usuario, hora):
-    if tipo not in ("e", "r", "d", "m"):
+    if tipo not in ("e", "r", "d", "m", "h", "s", "p"):
         raise Rechazado("Acción desconocida")
     if repo.lower() not in repos:
         raise Rechazado("Repositorio no permitido")
     accion = Accion(tipo, gh.id_repo(repo), numero, sha)
-    if tipo in ("e", "r"):
+    if tipo in ("e", "r", "h", "s", "p"):
         return ejecutar(accion, gh, repos, hora).texto
     if tipo == "m":
         pedido = ejecutar(accion, gh, repos, hora)  # valida el PR y devuelve el teclado Sí / Cancelar

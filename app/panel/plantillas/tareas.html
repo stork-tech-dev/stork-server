@@ -2,6 +2,7 @@
 {% import "_macros.html" as m %}
 {% block cuerpo %}
 <header><h1>Tareas</h1>
+  <p style="margin:12px 0 0"><a class="btn" href="/tareas/nueva">Nueva tarea</a></p>
   <div class="acciones" style="margin-top:12px">
     <a class="btn2{% if not repo %} activo{% endif %}" href="/tareas">Todos</a>
     {% for r in repos %}<a class="btn2{% if r == repo %} activo{% endif %}" href="/tareas?repo={{ r|urlencode }}">{{ r }}</a>{% endfor %}

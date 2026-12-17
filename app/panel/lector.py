@@ -12,7 +12,7 @@ from app.panel import costos
 
 ZONA = ZoneInfo("America/Argentina/Buenos_Aires")
 MARCA_PLAN = "<!-- stork-plan:"
-ETIQUETAS_STORK = {"dev", "dev:sonnet", "plan", "ok", "bloqueada"}
+ETIQUETAS_STORK = {"dev", "dev:sonnet", "plan", "ok", "bloqueada", "espera"}
 MODELOS = {"haiku": "Haiku", "sonnet": "Sonnet", "opus": "Opus"}
 COLORES = {"Haiku": "#7dd3fc", "Sonnet": "#a78bfa", "Opus": "#fbbf24"}
 TERMINADAS = {"integrada", "descartada", "pr_listo", "borrador", "bloqueada"}
@@ -67,6 +67,8 @@ def estado_de(issue, pr, corre, plan, pasos):
     etiquetas = {e["name"] for e in issue.get("labels", [])}
     if "bloqueada" in etiquetas:
         return "bloqueada"
+    if "espera" in etiquetas:
+        return "sin_ejecutar"
     if pr and pr["state"] == "open":
         return "borrador" if pr.get("draft") else "pr_listo"
     if corre:
@@ -206,6 +208,10 @@ class Lector:
                                 (pr or {}).get("merged_at") or issue.get("closed_at") or "", issue.get("html_url", ""),
                                 pr, plan, pasos, etiquetas))
         return tareas
+
+    def invalidar(self):
+        """Después de una acción: la próxima lectura va a GitHub."""
+        self._cache.clear()
 
     def tareas(self, repo):
         if repo.lower() not in self.repos:

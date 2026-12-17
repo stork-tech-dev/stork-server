@@ -77,3 +77,10 @@ class GitHub:
 
     def id_repo(self, repo):
         return self._pedir("GET", f"/repos/{repo}")["id"]
+
+    def crear_issue(self, repo, titulo, cuerpo, etiquetas):
+        return self._pedir("POST", f"/repos/{repo}/issues", json={"title": titulo, "body": cuerpo, "labels": etiquetas})
+
+    def issues_recientes(self, repo):
+        return self._pedir("GET", f"/repos/{repo}/issues",
+                           params={"state": "open", "sort": "created", "direction": "desc", "per_page": 10})

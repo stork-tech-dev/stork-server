@@ -7,6 +7,7 @@ from urllib.parse import parse_qs, quote
 from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 
+from app import nueva as nueva_tarea
 from app.acciones import Rechazado
 from app.github import ErrorGitHub
 from app.panel import vistas
@@ -118,6 +119,37 @@ def crear_panel(config, gh, tg, lector, sesiones, limitador, ahora):
             mes = ""
         return pagina("proyecto.html", request, s, pagina="proyectos", **vistas.ctx_proyecto(lector, f"{dueno}/{repo}", mes))
 
+    def formulario(sesion, aviso="", valores=None):
+        html = env.get_template("nueva.html").render(csrf=sesion["csrf"], aviso=aviso, aviso_github=lector.aviso, refrescar=False,
+                                                     pagina="tareas", valores=valores or {}, **vistas.ctx_nueva(lector))
+        return HTMLResponse(html, headers=CABECERAS)
+
+    @router.get("/tareas/nueva")
+    def nueva_pagina(request: Request):
+        s = sesion_de(request)
+        return formulario(s) if s else a_login()
+
+    @router.post("/tareas/nueva")
+    async def nueva_crear(request: Request):
+        s = sesion_de(request)
+        if not s:
+            return a_login()
+        datos = await _form(request)
+        if not compare_digest(datos.get("csrf", ""), s["csrf"]):
+            return HTMLResponse("Token inválido.", status_code=403, headers=CABECERAS)
+        modo = datos.get("modo", "H") if datos.get("accion") == "ejecutar" else "E"
+        try:
+            issue, creada = nueva_tarea.crear_tarea(gh, config, datos.get("repo", ""), datos.get("titulo", ""),
+                                                    datos.get("descripcion", ""), datos.get("criterios", ""), modo, "el panel")
+        except (Rechazado, ValueError) as error:
+            return formulario(s, str(error), datos)
+        except ErrorGitHub as error:
+            return formulario(s, f"No se pudo crear: {error}", datos)
+        lector.invalidar()
+        aviso = (f"Tarea #{issue['number']} creada {nueva_tarea.NOMBRES[modo]}." if creada
+                 else f"Ya existía la #{issue['number']}: no se creó otra.")
+        return RedirectResponse(f"/tareas?aviso={quote(aviso)}", status_code=303)
+
     @router.post("/accion")
     async def accion(request: Request):
         s = sesion_de(request)
@@ -133,6 +165,7 @@ def crear_panel(config, gh, tg, lector, sesiones, limitador, ahora):
             aviso = str(error)
         except (ErrorGitHub, ErrorTelegram) as error:
             aviso = f"No se pudo: {error}"
+        lector.invalidar()
         destino = request.headers.get("referer", "")
         base = "/" + destino.split("/", 3)[3] if destino.startswith("https://") and destino.count("/") >= 3 else "/"
         base = base.split("?")[0]

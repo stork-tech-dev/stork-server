@@ -17,6 +17,10 @@ class Botones(unittest.TestCase):
             with self.assertRaises(ValueError, msg=texto):
                 decodificar(texto)
 
+    def test_tipos_de_crear_y_de_lanzar(self):
+        for tipo in "HSPEhspn":
+            self.assertEqual(decodificar(codificar(Accion(tipo, 1128812345, 1))), Accion(tipo, 1128812345, 1))
+
 
 if __name__ == "__main__":
     unittest.main()
