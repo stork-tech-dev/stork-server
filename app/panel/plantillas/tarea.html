@@ -32,4 +32,12 @@
   {% else %}<p class="mudo">Sin motivos de riesgo: documentación, tests o un cambio chico con tests.</p>{% endfor %}
   <p class="mudo">Lo calcula código del motor a partir de los archivos del PR; ningún agente lo decide.</p>
 </details>{% endif %}
+{% if t.revision %}<details class="tarjeta"><summary>Revisión profunda</summary>
+  <p>{{ resumen_revision(t.revision) }} <span class="mudo">· {{ t.revision.refutados }} refutados</span></p>
+  {% for h in t.revision.hallazgos %}<div class="fila">
+    <span><strong>{{ h.sev|capitalize }}</strong> · {{ h.archivo }}:{{ h.linea }} · {{ h.titulo }}<br><span class="mudo">{{ h.foco }} · {{ h.evidencia }}</span></span>
+  </div>{% else %}<p class="mudo">Ningún hallazgo sobrevivió.</p>{% endfor %}
+  {% if t.revision.estado == 'incompleta' %}<p class="mudo">Revisión incompleta: terminaron {{ t.revision.revisores }} de 4 revisores o el aprobador no respondió.</p>{% endif %}
+  <p class="mudo">Es informativa: no cambia el riesgo ni decide nada.</p>
+</details>{% endif %}
 {% endblock %}

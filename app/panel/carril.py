@@ -1,6 +1,7 @@
 """El carril de una tarea y lo que hay que decidir sobre ella. Puro: parte del recorrido del lector."""
 from dataclasses import dataclass
 
+from app.panel import revision as revision_mod
 from app.panel.lector import MODELOS, recorrido
 
 FIJOS = {"integrada": "Fusionada", "descartada": "Descartada", "en_cola": "En cola", "sin_ejecutar": "Sin ejecutar",
@@ -99,4 +100,5 @@ def decision(t):
         motivo, si = "Bloqueada", "Reintentar"
     elif t.estado == "sin_ejecutar":
         motivo, si = "Sin ejecutar", "Construir"
-    return {"motivo": motivo, "si": si}
+    revision = revision_mod.resumen(t.revision) if t.revision and t.estado in ("pr_listo", "borrador") else ""
+    return {"motivo": motivo, "si": si, "revision": revision}

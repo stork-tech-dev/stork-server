@@ -4,7 +4,7 @@ from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
-from app.panel import costos
+from app.panel import costos, revision as revision_mod
 from app.panel.carril import carril, decision
 from app.panel.lector import ZONA, hora
 
@@ -33,7 +33,8 @@ def _mes(iso):
 def entorno():
     env = Environment(loader=FileSystemLoader(AQUI / "plantillas"), autoescape=select_autoescape(["html"]))
     env.filters.update({"usd": _usd, "fecha": _fecha, "mes": _mes})
-    env.globals.update({"PUNTOS": PUNTOS, "costo_total": lambda t: costos.total(t.pasos)})
+    env.globals.update({"PUNTOS": PUNTOS, "costo_total": lambda t: costos.total(t.pasos),
+                       "resumen_revision": revision_mod.resumen})
     return env
 
 
@@ -79,7 +80,8 @@ def ctx_planta(lector, repo, hoy):
             "en_curso": bool(de("en_curso", "en_cola"))}  # hace que la página se recargue
 
 
-ETAPAS = {"ficha": "Ficha", "arquitecto": "Arquitecto", "programar": "Dev", "qa": "QA", "supervisor": "Supervisor"}
+ETAPAS = {"ficha": "Ficha", "arquitecto": "Arquitecto", "programar": "Dev", "qa": "QA", "supervisor": "Supervisor",
+          "revisor": "Revisor", "aprobador": "Aprobador"}
 
 
 def _duracion(ms):
@@ -91,7 +93,7 @@ def _duracion(ms):
 
 def _orden(p):
     """Los pasos de una corrida comparten la hora: se ordenan por cómo corre el motor (el supervisor va antes del intento 3)."""
-    fijo = {"ficha": -2, "arquitecto": -1, "supervisor": 5.5}
+    fijo = {"ficha": -2, "arquitecto": -1, "supervisor": 5.5, "revisor": 100, "aprobador": 101}
     turno = fijo.get(p["etapa"], p["intento"] * 2 + (p["etapa"] == "qa"))
     return (p.get("hora") or "", p["parte"], turno)
 
@@ -102,6 +104,8 @@ def _linea(pasos):
         partes = [ETAPAS.get(p["etapa"], p["etapa"].capitalize())]
         if p["parte"]:
             partes.append(f"parte {p['parte']}")
+        if p.get("foco"):
+            partes.append(str(p["foco"])[:20])
         if p["etapa"] in ("programar", "qa"):
             partes.append(f"intento {p['intento']}")
         momento = f"{_fecha(p.get('hora'))} {hora(p.get('hora'))}".strip()

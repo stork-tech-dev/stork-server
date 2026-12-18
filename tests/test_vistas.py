@@ -3,7 +3,7 @@ import unittest
 from dataclasses import replace
 
 from ayudas import LectorFalso, P, PR, tarea
-from app.panel.vistas import ctx_consumo, ctx_planta, ctx_proyecto, ctx_proyectos, ctx_tarea, entorno
+from app.panel.vistas import _linea, ctx_consumo, ctx_planta, ctx_proyecto, ctx_proyectos, ctx_tarea, entorno
 
 FICHA = {"que": "Hacer algo", "prueba": ["Se ve"], "dudas": ["¿Cuál?"], "alcance": ["a.py"], "complejidad": "media",
          "sugerido": "sonnet", "grande": True, "modelo": "sonnet", "pedido": "0123456789abcdef", "actual": True}
@@ -40,6 +40,32 @@ class Vistas(unittest.TestCase):
         self.assertIn('name="numero" value="41"', formulario)
         self.assertNotIn('name="numero" value="7"', formulario)
         self.assertIn('name="sha" value="8e609bf"', formulario)
+
+    def pagina_tarea(self, tarea_):
+        lector = LectorFalso([tarea_])
+        return entorno().get_template("tarea.html").render(csrf="tok", aviso="", aviso_github="", refrescar=False, pagina="tareas",
+                                                           **ctx_tarea(lector, "o/r", tarea_.numero))
+
+    def test_la_tarjeta_de_revision_profunda(self):
+        rev = {"sha": "abc1234", "estado": "completa", "revisores": 4, "refutados": 2,
+               "hallazgos": [{"sev": "grave", "archivo": "app/auth.py", "linea": 12, "titulo": "Clave sin tiempo constante <b>",
+                              "evidencia": "if a == b:", "foco": "seguridad"}]}
+        html = self.pagina_tarea(tarea(7, "pr_listo", revision=rev))
+        self.assertIn("Revisión profunda", html)
+        self.assertIn("app/auth.py:12", html)
+        self.assertIn("2 refutados", html)
+        self.assertIn("Clave sin tiempo constante &lt;b&gt;", html)
+        self.assertNotIn("constante <b>", html)
+
+    def test_sin_revision_no_hay_tarjeta(self):
+        self.assertNotIn("Revisión profunda", self.pagina_tarea(tarea(7, "pr_listo")))
+
+    def test_los_pasos_de_revision_en_la_linea_de_tiempo(self):
+        base = {**P, "intento": 1, "parte": 0}
+        pasos = [{**base, "etapa": "aprobador", "modelo": "opus", "resultado": "ok"},
+                 {**base, "etapa": "revisor", "foco": "seguridad", "modelo": "sonnet", "resultado": "ok"},
+                 {**base, "etapa": "qa", "resultado": "aprobado"}]
+        self.assertEqual([f["titulo"] for f in _linea(pasos)], ["QA · intento 1", "Revisor · seguridad", "Aprobador"])
 
     def test_el_chip_y_la_tarjeta_de_riesgo(self):
         riesgo = {"nivel": "alto", "motivos": ["Cambia dependencias", "Borra archivos de tests"], "sha": "abc1234", "modo": "sombra", "fusion": False}

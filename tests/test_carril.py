@@ -26,6 +26,15 @@ class Carril(unittest.TestCase):
         t = replace(tarea(3, "pr_listo"), pasos=[dict(P, resultado="fallo"), dict(P, intento=2)])
         self.assertIn(("Dev", "hecha"), estados(t))
 
+    def test_la_revision_aparece_debajo_del_motivo(self):
+        rev = {"sha": "8e609bf", "estado": "completa", "revisores": 4, "refutados": 0,
+               "hallazgos": [{"sev": "grave", "archivo": "a.py", "linea": 1, "titulo": "t", "evidencia": "e", "foco": "logica"}]}
+        d = decision(tarea(1, "pr_listo", riesgo=RIESGO, revision=rev))
+        self.assertEqual(d["revision"], "Revisión: 1 grave, 0 medias, 0 bajas")
+
+    def test_sin_revision_la_linea_esta_vacia(self):
+        self.assertEqual(decision(tarea(1, "pr_listo", riesgo=RIESGO))["revision"], "")
+
     def test_riesgo(self):
         self.assertIn(("Riesgo", "fallo"), estados(tarea(1, "pr_listo", riesgo=RIESGO)))
         self.assertIn(("Riesgo", "hecha"), estados(tarea(1, "pr_listo", riesgo={"nivel": "bajo", "motivos": []})))
@@ -71,7 +80,7 @@ class Decision(unittest.TestCase):
             (tarea(1, "sin_ejecutar"), ("Sin ejecutar", "Construir")),
         ]
         for t, (motivo, si) in casos:
-            self.assertEqual(decision(t), {"motivo": motivo, "si": si}, t.estado)
+            self.assertEqual(decision(t), {"motivo": motivo, "si": si, "revision": ""}, t.estado)
 
 
 if __name__ == "__main__":

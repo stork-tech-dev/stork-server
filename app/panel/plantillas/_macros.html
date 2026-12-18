@@ -56,6 +56,7 @@
 {% macro decidir(t, d, csrf, ver_ficha=true) -%}
 <div class="decidir">
   <p>{{ riesgo(t.riesgo) }} {{ d.motivo }}</p>
+  {% if d.revision %}<p class="mudo">{{ d.revision }}</p>{% endif %}
   {% if d.si %}<p class="mudo">Tu sí: {{ d.si }}.</p>{% endif %}
   {% if ver_ficha and t.estado == 'ficha_lista' %}<a class="btn2" href="/tarea/{{ t.repo }}/{{ t.numero }}">Ver ficha</a>{% endif %}
   {{ acciones(t, csrf) }}
