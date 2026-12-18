@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
 from app.github import ErrorGitHub
-from app.panel import costos, ficha as ficha_mod, riesgo as riesgo_mod
+from app.panel import costos, ficha as ficha_mod, revision as revision_mod, riesgo as riesgo_mod
 
 ZONA = ZoneInfo("America/Argentina/Buenos_Aires")
 MARCA_PLAN = "<!-- stork-plan:"
@@ -62,6 +62,7 @@ class Tarea:
     trabajos: list = field(default_factory=list)  # trabajos de la corrida en curso, si la hay
     riesgo: dict | None = None  # lo calcula el motor; solo si es del commit actual del PR
     ficha: dict | None = None  # la ficha del motor; "actual" dice si el issue sigue igual que cuando se escribió
+    revision: dict | None = None  # informe de la revisión profunda; solo si es del commit actual del PR
 
 
 def estado_de(issue, pr, corre, plan, pasos):
@@ -307,6 +308,9 @@ class Lector:
             riesgo = riesgo_mod.desde_comentarios(comentarios)
             if riesgo and pr and (pr.get("head") or {}).get("sha", "")[:7] != riesgo["sha"]:
                 riesgo = None  # se evaluó otra versión del PR
+            revision = revision_mod.desde_comentarios(comentarios)
+            if revision and pr and (pr.get("head") or {}).get("sha", "")[:7] != revision["sha"]:
+                revision = None  # se revisó otra versión del PR
             ficha = ficha_mod.desde_comentarios(comentarios)
             if ficha:
                 ficha["actual"] = ficha["pedido"] == ficha_mod.huella(issue["title"], issue.get("body"))
@@ -319,7 +323,7 @@ class Lector:
                     trabajos = []  # sin el detalle en vivo, el recorrido sigue con lo que hay
             tareas.append(Tarea(repo, n, issue["title"], estado, issue["created_at"], (issue.get("user") or {}).get("login", ""),
                                 (pr or {}).get("merged_at") or issue.get("closed_at") or "", issue.get("html_url", ""),
-                                pr, plan, pasos, etiquetas, trabajos, riesgo, ficha))
+                                pr, plan, pasos, etiquetas, trabajos, riesgo, ficha, revision=revision))
         return tareas
 
     def invalidar(self):

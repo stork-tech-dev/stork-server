@@ -299,6 +299,26 @@ class LectorTest(unittest.TestCase):
         self.lector.invalidar()
         self.assertEqual(self.lector.tareas("o/r")[0].riesgo["nivel"], "bajo")
 
+    def revision_comentario(self, sha="abc1234"):
+        datos = {"v": 1, "sha": sha, "estado": "completa", "revisores": 4, "refutados": 0, "hallazgos": []}
+        cuerpo = base64.b64encode(json.dumps(datos).encode()).decode()
+        return {"user": BOT, "body": f"<!-- stork-revision:{cuerpo} -->"}
+
+    def test_la_revision_se_lee_del_comentario_del_bot(self):
+        self.gh.comentarios = lambda repo, n: [self.revision_comentario()]
+        self.assertEqual(self.lector.tareas("o/r")[0].revision["estado"], "completa")
+
+    def test_sin_comentario_de_revision_no_hay_revision(self):
+        self.assertIsNone(self.lector.tareas("o/r")[0].revision)
+
+    def test_la_revision_de_otro_commit_se_descarta(self):
+        self.gh.comentarios = lambda repo, n: [self.revision_comentario()]
+        self.gh.prs = lambda repo: [{"number": 9, "state": "open", "draft": False, "merged_at": None, "head": {"ref": "agent/5", "sha": "fff9999" + "0" * 33}}]
+        self.assertIsNone(self.lector.tareas("o/r")[0].revision)
+        self.gh.prs = lambda repo: [{"number": 9, "state": "open", "draft": False, "merged_at": None, "head": {"ref": "agent/5", "sha": "abc1234" + "0" * 33}}]
+        self.lector.invalidar()
+        self.assertEqual(self.lector.tareas("o/r")[0].revision["estado"], "completa")
+
     def ficha_comentario(self, titulo="Algo", cuerpo="cuerpo"):
         from app.panel import ficha as ficha_mod
         datos = {"v": 1, "que": "Algo", "prueba": ["Se ve"], "dudas": [], "alcance": [], "complejidad": "baja", "sugerido": "haiku",
