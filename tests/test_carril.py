@@ -66,6 +66,7 @@ class Decision(unittest.TestCase):
              ("Cambia dependencias; Borra tests", "Fusionar el PR #9 en dev")),
             (tarea(1, "pr_listo"), ("PR listo", "Fusionar el PR #9 en la rama principal")),
             (tarea(1, "borrador"), ("PR en borrador", "")),
+            (tarea(1, "borrador", riesgo={"nivel": "alto", "motivos": ["La app no levanta"]}), ("La app no levanta", "")),
             (tarea(1, "bloqueada"), ("Bloqueada", "Reintentar")),
             (tarea(1, "sin_ejecutar"), ("Sin ejecutar", "Construir")),
         ]

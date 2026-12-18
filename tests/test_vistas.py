@@ -193,6 +193,14 @@ class Vistas(unittest.TestCase):
         self.assertIn("Qué te toca", self.pagina(tarea(7, "bloqueada")))
         self.assertNotIn("Qué te toca", self.pagina(tarea(7, "en_curso")))
 
+    def test_la_fila_del_arranque(self):
+        t = replace(tarea(7, "borrador"), pasos=[dict(P, arranque="no", detalle="boom")])
+        linea = ctx_tarea(LectorFalso([t]), "o/r", 7)["linea"]
+        self.assertEqual([(f["titulo"], f["datos"] if f["titulo"] != "Dev · intento 1" else "", f["fallo"], f["detalle"]) for f in linea],
+                         [("Dev · intento 1", "", False, ""), ("Tests", "en verde", False, ""), ("Arranque", "no levantó", True, "boom")])
+        bien = replace(tarea(7, "pr_listo"), pasos=[dict(P, arranque="si")])
+        self.assertEqual(ctx_tarea(LectorFalso([bien]), "o/r", 7)["linea"][-1]["datos"], "levantó")
+
     def test_filtros(self):
         env = entorno()
         self.assertEqual(env.filters["usd"](0.321), "US$ 0,32")

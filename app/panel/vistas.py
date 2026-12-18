@@ -106,12 +106,19 @@ def _linea(pasos):
             partes.append(f"intento {p['intento']}")
         momento = f"{_fecha(p.get('hora'))} {hora(p.get('hora'))}".strip()
         datos = [p.get("resultado"), p.get("modelo"), _usd(p["usd"]), _duracion(p.get("ms"))]
-        detalle = p.get("detalle")
+        texto = p.get("detalle")
+        texto = texto[:1500] if isinstance(texto, str) else ""
+        es_dev = p["etapa"] == "programar"
         filas.append({"hora": momento, "titulo": " · ".join(partes), "datos": " · ".join(d for d in datos if d),
-                      "fallo": p.get("resultado") == "fallo", "detalle": detalle[:1500] if isinstance(detalle, str) else ""})
-        if p["etapa"] == "programar" and p.get("resultado") == "ok":
-            titulo = " · ".join(["Tests"] + partes[1:-1])
-            filas.append({"hora": momento, "titulo": titulo, "datos": "en verde", "fallo": False, "detalle": ""})
+                      "fallo": p.get("resultado") == "fallo", "detalle": "" if es_dev else texto})
+        if es_dev and p.get("resultado") == "ok":
+            filas.append({"hora": momento, "titulo": " · ".join(["Tests"] + partes[1:-1]), "datos": "en verde",
+                          "fallo": False, "detalle": ""})
+            if p.get("arranque") in ("si", "no"):
+                falla = p["arranque"] == "no"
+                filas.append({"hora": momento, "titulo": " · ".join(["Arranque"] + partes[1:-1]),
+                              "datos": "no levantó" if falla else "levantó", "fallo": falla,
+                              "detalle": texto if falla else ""})
     return filas
 
 

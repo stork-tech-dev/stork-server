@@ -6,6 +6,8 @@ LITERAL = ("<!-- stork-costos:eyJ2IjoxLCJwYXNvcyI6W3siZXRhcGEiOiJwcm9ncmFtYXIiLC
 # Contrato con stork-agents: el mismo texto está en sus tests.
 LITERAL_DETALLE = "<!-- stork-costos:eyJ2IjoxLCJwYXNvcyI6W3siZXRhcGEiOiJxYSIsInBhcnRlIjowLCJpbnRlbnRvIjoxLCJjb3JyaWRhIjoiMTAwIiwiaG9yYSI6IjIwMjYtMTItMTdUMTM6MTA6MDArMDA6MDAiLCJtb2RlbG8iOiJzb25uZXQiLCJ0b2tlbnNfaW4iOjkwMCwidG9rZW5zX291dCI6MTAwLCJ1c2QiOjAuMDYsIm1zIjo0NTAwMCwicmVzdWx0YWRvIjoib2JzZXJ2YWNpb25lcyIsImRldGFsbGUiOiJGYWx0YSB2YWxpZGFyIGVsIGVtYWlsIHZhY1x1MDBlZG8uIn1dfQ== -->"
 
+LITERAL_ARRANQUE = "<!-- stork-costos:eyJ2IjoxLCJwYXNvcyI6W3siZXRhcGEiOiJwcm9ncmFtYXIiLCJwYXJ0ZSI6MCwiaW50ZW50byI6MSwiY29ycmlkYSI6IjEwMCIsImhvcmEiOiIyMDI2LTEyLTE3VDEzOjEwOjAwKzAwOjAwIiwibW9kZWxvIjoiaGFpa3UiLCJ0b2tlbnNfaW4iOjkwMCwidG9rZW5zX291dCI6MTAwLCJ1c2QiOjAuMDIsIm1zIjo0NTAwMCwicmVzdWx0YWRvIjoib2siLCJhcnJhbnF1ZSI6Im5vIiwiZGV0YWxsZSI6IkZBTExcdTAwZDMgZW46IGVzcGVyYXIgbGEgYXBwIn1dfQ== -->"
+
 
 class Costos(unittest.TestCase):
     def test_contrato_con_el_motor(self):
@@ -18,6 +20,10 @@ class Costos(unittest.TestCase):
 
     def test_contrato_con_detalle(self):
         self.assertEqual(costos.leer(LITERAL_DETALLE)[0]["detalle"], "Falta validar el email vacío.")
+
+    def test_contrato_del_arranque(self):
+        p = costos.leer(LITERAL_ARRANQUE)[0]
+        self.assertEqual((p["arranque"], p["detalle"]), ("no", "FALLÓ en: esperar la app"))
 
     def test_solo_cuenta_el_bot(self):
         bot = {"user": {"login": "github-actions[bot]"}, "body": LITERAL}

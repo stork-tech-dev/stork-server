@@ -94,7 +94,7 @@ def decision(t):
         base = (t.pr.get("base") or {}).get("ref") or "la rama principal"
         si = f"Fusionar el PR #{t.pr['number']} en {base}"
     elif t.estado == "borrador":
-        motivo = "PR en borrador"
+        motivo = "; ".join(t.riesgo["motivos"] if t.riesgo else []) or "PR en borrador"
     elif t.estado == "bloqueada":
         motivo, si = "Bloqueada", "Reintentar"
     elif t.estado == "sin_ejecutar":
