@@ -78,7 +78,7 @@ class Acciones(unittest.TestCase):
     def test_reintentar(self):
         gh = GitHubFalso()
         correr("r", gh)
-        self.assertEqual(gh.llamadas, [("quitar_etiqueta", 27, "bloqueada"), ("poner_etiqueta", 27, "dev")])
+        self.assertEqual(gh.llamadas, [("quitar_etiqueta", 27, "bloqueada"), ("quitar_etiqueta", 27, "dev"), ("poner_etiqueta", 27, "dev")])
 
     def test_pedir_confirmacion(self):
         gh = GitHubFalso(pr=pr())
@@ -164,13 +164,13 @@ class Acciones(unittest.TestCase):
         gh = GitHubFalso()
         gh.lista_comentarios = [{"user": {"login": "github-actions[bot]"}, "body": "<!-- stork-ficha:e30= -->\nx"}]
         correr("r", gh)
-        self.assertEqual(gh.llamadas, [("quitar_etiqueta", 27, "bloqueada"), ("poner_etiqueta", 27, "aprobada")])
+        self.assertEqual(gh.llamadas, [("quitar_etiqueta", 27, "bloqueada"), ("quitar_etiqueta", 27, "aprobada"), ("poner_etiqueta", 27, "aprobada")])
 
     def test_reintentar_sin_ficha_usa_dev(self):
         gh = GitHubFalso()
         gh.lista_comentarios = [{"user": {"login": "otro"}, "body": "<!-- stork-ficha:e30= -->"}, {"user": {"login": "github-actions[bot]"}, "body": "hola"}]
         correr("r", gh)
-        self.assertEqual(gh.llamadas, [("quitar_etiqueta", 27, "bloqueada"), ("poner_etiqueta", 27, "dev")])
+        self.assertEqual(gh.llamadas, [("quitar_etiqueta", 27, "bloqueada"), ("quitar_etiqueta", 27, "dev"), ("poner_etiqueta", 27, "dev")])
 
     def test_crear_no_pasa_por_aca(self):
         for tipo in "HSPE":

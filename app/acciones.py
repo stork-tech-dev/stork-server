@@ -84,8 +84,10 @@ def ejecutar(accion, gh, repos, hora):
             gh.cerrar_issue(nombre, n)
             gh.comentar(nombre, n, "Descartada desde Telegram.")
             return Resultado(f"Descartada ({hora})", [])
+        destino = "aprobada" if _tiene_ficha(gh, nombre, n) else "dev"
         gh.quitar_etiqueta(nombre, n, "bloqueada")
-        gh.poner_etiqueta(nombre, n, "aprobada" if _tiene_ficha(gh, nombre, n) else "dev")
+        gh.quitar_etiqueta(nombre, n, destino)  # si ya estaba puesta, GitHub no dispara el evento al ponerla de nuevo
+        gh.poner_etiqueta(nombre, n, destino)
         return Resultado(f"Reintentando ({hora})", [])
     pr = gh.pr(nombre, n)
     if accion.tipo == "x":
