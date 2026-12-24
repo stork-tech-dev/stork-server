@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% import "_macros.html" as m %}
+{% from "_mapa.html" import mapa %}
 {% block cuerpo %}
 <header><p class="mudo"><a class="enlace" href="/planta">← Planta</a> · {{ t.repo }}</p>
   <h1>#{{ t.numero }} · {{ t.titulo }}</h1>
@@ -40,4 +41,10 @@
   {% if t.revision.estado == 'incompleta' %}<p class="mudo">Revisión incompleta: terminaron {{ t.revision.revisores }} de 4 revisores o el aprobador no respondió.</p>{% endif %}
   <p class="mudo">Es informativa: no cambia el riesgo ni decide nada.</p>
 </details>{% endif %}
+{% include "_simbolos.html" %}
+{% call m.tarjeta('Por dónde va') %}
+  <p class="actual"><strong>{{ mapa_ctx.texto }}</strong></p>
+  <div class="fb">{{ mapa(mapa_ctx) }}
+    <p class="mudo leyenda-mapa">Lo iluminado es el camino que ya hizo; el latido marca dónde está ahora. Se desplaza de costado en pantallas chicas.</p></div>
+{% endcall %}
 {% endblock %}

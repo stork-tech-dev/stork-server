@@ -9,6 +9,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from app.panel import costos, revision as revision_mod
 from app.panel.carril import carril, decision
+from app.panel.mapa import ctx_mapa
 from app.panel.lector import ZONA, hora
 
 AQUI = Path(__file__).parent
@@ -154,7 +155,7 @@ def ctx_tarea(lector, repo, n):
     if not t:
         return None
     return {"t": t, "carril": carril(t), "decision": decision(t) if t.estado in TOCA else None,
-            "linea": _linea(t.pasos), "total": costos.total(t.pasos)}
+            "linea": _linea(t.pasos), "total": costos.total(t.pasos), "mapa_ctx": ctx_mapa(t)}
 
 
 def ctx_proyectos(lector):

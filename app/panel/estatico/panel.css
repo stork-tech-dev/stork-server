@@ -140,3 +140,23 @@ details[open] > summary::after { content:"▾"; }
  .fb .esc:nth-of-type(n) .txt{grid-column:2;grid-row:1;text-align:left}
  .fb .esc:nth-of-type(n) .dib{grid-column:2;grid-row:2}
 }
+
+/* Mapa de caminos de una tarea: lo que ya pasó se ilumina en secuencia y la estación actual late */
+.fb .mapa-t .base { opacity:.18; }
+.fb .mapa-t .est { opacity:.3; }
+.fb .mapa-t .est.vis, .fb .mapa-t .est.act { opacity:1; animation:aparece .5s ease both; animation-delay:calc(var(--o,0) * .35s + .3s); }
+.fb .mapa-t .rec { stroke-width:7; stroke-linecap:round; stroke-dasharray:1; stroke-dashoffset:1; animation:trazo .45s ease-out forwards; animation-delay:calc(var(--o,0) * .35s); }
+.fb .anillo { display:none; }
+.fb .mapa-t .est.act .anillo { display:block; transform-box:fill-box; transform-origin:center; animation:latido 1.7s ease-out infinite; animation-delay:calc(var(--o,0) * .35s + .6s); }
+.fb .leyenda-mapa { margin:10px 0 0; font-size:13px; }
+@keyframes trazo { to { stroke-dashoffset:0; } }
+@keyframes aparece { from { opacity:0; } }
+@keyframes latido { 0% { transform:scale(1); opacity:.9; } 100% { transform:scale(1.9); opacity:0; } }
+@media (prefers-reduced-motion: reduce) {
+  .fb .mapa-t .est.vis, .fb .mapa-t .est.act, .fb .mapa-t .rec { animation:none; }
+  .fb .mapa-t .rec { stroke-dashoffset:0; }
+  .fb .mapa-t .est.act .anillo { animation:none; display:block; opacity:.8; }
+}
+.fb .mapa-t svg { min-width:1100px; }  /* en el detalle de una tarea entra entero en pantallas anchas */
+.fb .mapa-der { direction:rtl; }  /* en pantallas chicas, si la tarea está en la parte derecha, el mapa arranca desplazado hacia allá */
+.fb .mapa-der svg { direction:ltr; }

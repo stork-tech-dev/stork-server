@@ -46,6 +46,35 @@ class Vistas(unittest.TestCase):
         return entorno().get_template("tarea.html").render(csrf="tok", aviso="", aviso_github="", refrescar=False, pagina="tareas",
                                                            **ctx_tarea(lector, "o/r", tarea_.numero))
 
+    def test_el_detalle_termina_con_el_mapa_de_caminos_y_marca_donde_esta(self):
+        t = tarea(7, "bloqueada")
+        html = self.pagina_tarea(t)
+        self.assertIn("Por dónde va", html)
+        self.assertIn('class="mapa mapa-t"', html)
+        self.assertIn("Bloqueada: la fábrica no pudo resolverla", html)
+        self.assertRegex(html, r'class="est act"[^>]*><circle class="anillo"')   # la estación actual late
+        self.assertRegex(html, r'<path class="rec"')                            # los tramos recorridos se iluminan
+        self.assertGreater(html.rindex("Por dónde va"), html.rindex("</summary>") if "</summary>" in html else 0)  # al final
+
+    def test_el_mapa_de_la_tarea_va_despues_de_la_ficha_y_el_riesgo(self):
+        t = tarea(7, "pr_listo", pr=PR, ficha={**FICHA}, riesgo={"nivel": "alto", "motivos": ["x"], "sha": "8e609bf", "modo": "codigo"})
+        html = self.pagina_tarea(t)
+        self.assertGreater(html.index("Por dónde va"), html.index("<summary>Riesgo</summary>"))
+        self.assertGreater(html.index("Por dónde va"), html.index("<summary>Ficha</summary>"))
+
+    def test_el_mapa_arranca_del_lado_donde_esta_la_tarea(self):
+        derecha = self.pagina_tarea(tarea(7, "pr_listo", pr=PR, riesgo={"nivel": "alto", "motivos": ["x"], "sha": "8e609bf", "modo": "codigo"}))
+        izquierda = self.pagina_tarea(tarea(8, "bloqueada"))
+        self.assertIn("mapa-der", derecha)
+        self.assertNotIn("mapa-der", izquierda)
+
+    def test_el_mapa_de_la_fabrica_sigue_fijo(self):
+        html = entorno().get_template("fabrica.html").render(csrf="tok", aviso="", aviso_github="", refrescar=False, pagina="fabrica")
+        self.assertIn('class="mapa"', html)
+        self.assertNotIn("mapa-t", html)
+        self.assertNotIn('class="rec"', html)
+        self.assertEqual(html.count('id="shd"'), 1)   # los símbolos se definen una sola vez
+
     def test_un_pr_en_conflicto_se_ofrece_rehacerlo(self):
         t = tarea(7, "conflicto", pr=PR, conflicto=True)
         html = self.pagina_tarea(t)

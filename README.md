@@ -34,6 +34,8 @@ Los secretos van solo como variables del servicio, nunca en el repo.
 
 **Planta** (`/planta`): un carril por tarea con sus estaciones (Ficha, Tu OK, Dev, Tests, QA, Riesgo, Merge; Plan y Sup. cuando participan). Lo que te toca aparece primero, con el motivo, qué autoriza tu respuesta y los botones. Debajo van las tareas en marcha, en cola y terminadas hoy.
 
+**Por dónde va** (al final del detalle de cada tarea): el mismo mapa de caminos de la Fábrica, con lo que la tarea ya recorrió iluminado en secuencia y la estación donde está ahora latiendo. Sale de los pasos de costos, el riesgo, la revisión y, si hay una corrida en curso, de los trabajos de GitHub Actions (`app/panel/mapa.py`). Sin JavaScript: solo CSS.
+
 **PR en conflicto:** si otro cambio se fusionó antes y el PR del agente ya no se puede fusionar, la tarea pasa a «PR en conflicto» y aparece entre las que esperan tu decisión. *Rehacer sobre la rama actual* reintenta la tarea: el motor la reconstruye sobre la rama principal de ahora y el PR se actualiza solo. En un plan no se ofrece (el motor sigue sobre la rama existente): ahí el conflicto se resuelve en GitHub. El panel lo detecta consultando el detalle de cada PR abierto, así que puede tardar hasta un minuto en aparecer.
 
 Cada tarea tiene su pantalla con una línea de tiempo: resultado, modelo, costo y duración de cada paso, más las observaciones del QA y el diagnóstico del supervisor. La hora es la del final de la corrida, así que los pasos de una misma corrida la comparten.
