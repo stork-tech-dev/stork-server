@@ -152,7 +152,7 @@ def crear_panel(config, gh, tg, lector, sesiones, limitador, ahora):
         datos = await _form(request)
         if not compare_digest(datos.get("csrf", ""), s["csrf"]):
             return HTMLResponse("Token inválido.", status_code=403, headers=CABECERAS)
-        modo = datos.get("modo", "H") if datos.get("accion") == "ejecutar" else "E"
+        modo = datos.get("modo", "Q") if datos.get("accion") == "ejecutar" else "E"
         try:
             issue, creada = nueva_tarea.crear_tarea(gh, config, datos.get("repo", ""), datos.get("titulo", ""),
                                                     datos.get("descripcion", ""), datos.get("criterios", ""), modo, "el panel")

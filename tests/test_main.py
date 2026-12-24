@@ -121,7 +121,7 @@ class Servidor(unittest.TestCase):
         chat, texto, botones = self.tg.enviados[0]
         self.assertEqual(chat, 111)
         self.assertTrue(texto.startswith("Nueva tarea en o/r\n\nTítulo: Arreglar el login"))
-        self.assertEqual(len(botones), 3)
+        self.assertEqual(len(botones), 4)
         self.assertEqual([x for x in self.gh.llamadas if x[0] == "crear"], [])
 
     def test_tarea_con_error_avisa(self):
@@ -139,7 +139,7 @@ class Servidor(unittest.TestCase):
     def test_el_boton_crea_la_tarea_y_edita_el_mensaje(self):
         self.http.post(self.ruta, json=mensaje("/tarea Arreglar el login\nQue no falle"), headers=self.cab)
         _, texto, botones = self.tg.enviados[0]
-        pedido = clic(data=botones[0][0]["callback_data"])  # Ejecutar (Haiku)
+        pedido = clic(data=botones[1][0]["callback_data"])  # Ejecutar (Haiku); la primera fila es «Que Stork decida»
         pedido["callback_query"]["message"]["text"] = texto
         self.http.post(self.ruta, json=pedido, headers=self.cab)
         crear = [x for x in self.gh.llamadas if x[0] == "crear"][0]

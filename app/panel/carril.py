@@ -86,7 +86,8 @@ def decision(t):
             motivo = "El pedido cambió después de la ficha"
         else:
             motivo = f"Ficha para revisar · {_cuantas(len(t.ficha['dudas']), 'duda')}"
-            si = f"Construir con {MODELOS[t.ficha['modelo']]}"
+            si = ("Planificar con el arquitecto (la ficha recomienda partirlo); también podés construirlo así"
+                  if t.ficha.get("grande") else f"Construir con {MODELOS[t.ficha['modelo']]}")
     elif t.estado == "plan_listo":
         motivo, si = f"Plan para revisar · {_cuantas(len(t.plan), 'parte')}", "Ejecutar el plan"
     elif t.estado == "pr_listo":

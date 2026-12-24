@@ -68,6 +68,8 @@ class Decision(unittest.TestCase):
         plan = [{"titulo": "a"}, {"titulo": "b"}]
         casos = [
             (tarea(1, "ficha_lista", ficha=FICHA), ("Ficha para revisar · 1 duda", "Construir con Sonnet")),
+            (tarea(1, "ficha_lista", ficha={**FICHA, "grande": True}),
+             ("Ficha para revisar · 1 duda", "Planificar con el arquitecto (la ficha recomienda partirlo); también podés construirlo así")),
             (tarea(1, "ficha_lista", ficha={**FICHA, "actual": False}), ("El pedido cambió después de la ficha", "")),
             (tarea(1, "ficha_lista"), ("Ficha para revisar", "")),
             (tarea(1, "plan_listo", plan=plan), ("Plan para revisar · 2 partes", "Ejecutar el plan")),

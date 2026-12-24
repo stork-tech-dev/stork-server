@@ -86,6 +86,12 @@ class Panel(unittest.TestCase):
                                        ("quitar", "o/r", 5, "ficha-lista"), ("etiqueta", "o/r", 5, "ficha")])
         self.assertEqual(tg.enviados, [])
 
+    def test_que_stork_decida_pide_la_ficha_sin_elegir_modelo(self):
+        gh, tg = GH(), TG()
+        self.assertIn("Ejecutando", pedir("q", "o/r", 5, "", gh, tg, {"o/r"}, 111, "10:00"))
+        self.assertEqual(gh.llamadas[-1], ("etiqueta", "o/r", 5, "ficha"))
+        self.assertEqual(tg.enviados, [])
+
     def test_accion_desconocida(self):
         with self.assertRaises(Rechazado):
             pedir("x", "o/r", 5, "", GH(), TG(), {"o/r"}, 111, "10:00")

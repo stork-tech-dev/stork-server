@@ -13,8 +13,8 @@
   <label for="criterios">Criterios de aceptación (uno por línea, opcional)</label>
   <textarea id="criterios" name="criterios" rows="4">{{ valores.get('criterios', '') }}</textarea>
   <fieldset><legend>Cómo se hace</legend>
-    {% for v, texto in [('H', 'Con Haiku (lo más barato)'), ('S', 'Con Sonnet'), ('P', 'Que la planifique el arquitecto')] %}
-    <label class="opcion"><input type="radio" name="modo" value="{{ v }}"{% if valores.get('modo', 'H') == v %} checked{% endif %}> {{ texto }}</label>
+    {% for v, texto in [('Q', 'Que Stork decida (recomendado): arma una ficha, la aprobás y elige el modelo o el plan'), ('H', 'Con Haiku (lo más barato)'), ('S', 'Con Sonnet'), ('P', 'Que la planifique el arquitecto')] %}
+    <label class="opcion"><input type="radio" name="modo" value="{{ v }}"{% if valores.get('modo', 'Q') == v %} checked{% endif %}> {{ texto }}</label>
     {% endfor %}
   </fieldset>
   <div class="acciones">

@@ -46,7 +46,7 @@ Muestra el riesgo (`bajo` o `alto`) que calcula el motor, con sus motivos, leíd
 
 ## Nueva tarea
 
-- **Panel:** botón *Nueva tarea* (título, qué hay que hacer, criterios opcionales y cómo se hace: Haiku, Sonnet o planificada por el arquitecto). *Crear sin ejecutar* deja el issue con la etiqueta `espera`; después se ejecuta desde la Planta.
+- **Panel:** botón *Nueva tarea* (título, qué hay que hacer, criterios opcionales y cómo se hace: *Que Stork decida* —la opción por defecto—, Haiku, Sonnet o planificada por el arquitecto). *Que Stork decida* pone la etiqueta `ficha`: el Analista arma la ficha, vos la aprobás y se construye con el modelo que sugirió; si la ficha dice que el pedido es grande, el panel te ofrece *Planificar con el arquitecto (recomendado)* en primer lugar. *Crear sin ejecutar* deja el issue con la etiqueta `espera`; después se ejecuta desde la Planta.
 - **Telegram:** `/tarea Título` y, en las líneas siguientes, qué hay que hacer (solo en el chat privado con el bot). El bot responde una vista previa con botones y no crea nada hasta que toques uno.
 - Con el tope diario de corridas lleno solo se puede crear sin ejecutar. Si ya hay una tarea abierta con el mismo título creada hace menos de 2 minutos, no crea otra.
 

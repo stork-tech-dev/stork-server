@@ -68,7 +68,7 @@ class Validar(unittest.TestCase):
 
 class Crear(unittest.TestCase):
     def test_etiquetas_por_modo(self):
-        for modo, etiqueta in (("H", "dev"), ("S", "dev:sonnet"), ("P", "plan"), ("E", "espera")):
+        for modo, etiqueta in (("Q", "ficha"), ("H", "dev"), ("S", "dev:sonnet"), ("P", "plan"), ("E", "espera")):
             gh = GH()
             issue, creada = nueva.crear_tarea(gh, CONFIG, "o/r", "Arreglar el login", "d", "", modo, "el panel")
             self.assertTrue(creada)
@@ -117,7 +117,7 @@ class VistaPrevia(unittest.TestCase):
         texto, botones = nueva.vista_previa("/tarea Arreglar el login\nQue no falle", CONFIG, GH(corridas=3))
         self.assertEqual(texto, "Nueva tarea en o/r\n\nTítulo: Arreglar el login\n\nQue no falle\n\nHoy van 3 de 10 corridas.")
         tipos = [[decodificar(b["callback_data"]).tipo for b in fila] for fila in botones]
-        self.assertEqual(tipos, [["H", "S"], ["P"], ["E", "n"]])
+        self.assertEqual(tipos, [["Q"], ["H", "S"], ["P"], ["E", "n"]])
         self.assertEqual(decodificar(botones[0][0]["callback_data"]).repo, 7)
 
     def test_con_el_tope_lleno_solo_sin_ejecutar(self):

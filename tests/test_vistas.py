@@ -56,6 +56,19 @@ class Vistas(unittest.TestCase):
         self.assertRegex(html, r'<path class="rec"')                            # los tramos recorridos se iluminan
         self.assertGreater(html.rindex("Por dónde va"), html.rindex("</summary>") if "</summary>" in html else 0)  # al final
 
+    def test_una_ficha_grande_recomienda_planificar_y_una_chica_aprobar(self):
+        grande = self.pagina_tarea(tarea(7, "ficha_lista", ficha=FICHA))
+        self.assertLess(grande.index("Planificar con el arquitecto (recomendado)"), grande.index("Aprobar y construir así"))
+        self.assertNotIn(">Aprobar<", grande)
+        chica = self.pagina_tarea(tarea(7, "ficha_lista", ficha={**FICHA, "grande": False}))
+        self.assertLess(chica.index(">Aprobar<"), chica.index("Que la planifique el arquitecto"))
+        self.assertNotIn("(recomendado)", chica)
+
+    def test_una_tarea_sin_ejecutar_ofrece_primero_que_stork_decida(self):
+        html = self.pagina_tarea(tarea(7, "sin_ejecutar"))
+        self.assertLess(html.index("Que Stork decida"), html.index("Ejecutar (Haiku)"))
+        self.assertIn('name="accion" value="q"', html)
+
     def test_el_mapa_de_la_tarea_va_antes_del_recorrido(self):
         t = tarea(7, "pr_listo", pr=PR, ficha={**FICHA}, riesgo={"nivel": "alto", "motivos": ["x"], "sha": "8e609bf", "modo": "codigo"})
         html = self.pagina_tarea(t)
@@ -269,7 +282,8 @@ class Vistas(unittest.TestCase):
             self.assertIn(f'name="accion" value="{accion}"', html)
         self.assertIn('name="csrf" value="tok"', html)
         self.assertIn("Ver ficha", html)
-        self.assertIn("Tu sí: Construir con Sonnet.", html)
+        self.assertIn("Tu sí: Planificar con el arquitecto", html)  # esta ficha es grande
+        self.assertIn("Que Stork decida", html)
         self.assertNotIn('name="accion"', self.planta(LectorFalso([tarea(2, "en_curso")])))
 
     def test_la_planta_vacia(self):

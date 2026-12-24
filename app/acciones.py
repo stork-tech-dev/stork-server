@@ -3,7 +3,7 @@ from dataclasses import dataclass
 
 from app.botones import Accion, codificar
 
-LANZAR = {"h": "dev", "s": "dev:sonnet", "p": "plan"}
+LANZAR = {"h": "dev", "s": "dev:sonnet", "p": "plan", "q": "ficha"}  # «q»: que el Analista diga si es chica, mediana o grande
 
 
 def _destino_del_reintento(gh, nombre, n):
@@ -65,9 +65,9 @@ def ejecutar(accion, gh, repos, hora):
     n = accion.numero
     if accion.tipo == "n":
         return Resultado("Cancelado", [])
-    if accion.tipo in ("H", "S", "P", "E"):
+    if accion.tipo in ("H", "S", "P", "Q", "E"):
         raise Rechazado("Esa acción se hace desde el mensaje de la tarea nueva")
-    if accion.tipo in ("e", "d", "r", "h", "s", "p", "a", "f"):
+    if accion.tipo in ("e", "d", "r", "h", "s", "p", "q", "a", "f"):
         issue = gh.issue(nombre, n)
         if "pull_request" in issue:
             raise Rechazado("Eso es un PR, no una tarea")

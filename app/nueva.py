@@ -5,8 +5,8 @@ from datetime import datetime, timedelta, timezone
 from app.acciones import Rechazado, Resultado
 from app.botones import Accion, codificar
 
-ETIQUETAS = {"H": "dev", "S": "dev:sonnet", "P": "plan", "E": "espera"}
-NOMBRES = {"H": "con Haiku", "S": "con Sonnet", "P": "para que la planifique el arquitecto", "E": "sin ejecutar"}
+ETIQUETAS = {"Q": "ficha", "H": "dev", "S": "dev:sonnet", "P": "plan", "E": "espera"}
+NOMBRES = {"Q": "para que Stork decida cómo ejecutarla", "H": "con Haiku", "S": "con Sonnet", "P": "para que la planifique el arquitecto", "E": "sin ejecutar"}
 CREAR = frozenset(ETIQUETAS)
 MIN_TITULO, MAX_TITULO, MAX_DESCRIPCION, MAX_TELEGRAM = 5, 90, 5000, 3000
 MAX_CRITERIOS, MAX_CRITERIO = 20, 200
@@ -106,7 +106,8 @@ def vista_previa(texto, config, gh):
     filas = []
     if usadas < tope:
         nota = f"Hoy van {usadas} de {tope} corridas."
-        filas += [[boton("Ejecutar (Haiku)", "H"), boton("Ejecutar (Sonnet)", "S")],
+        filas += [[boton("Que Stork decida", "Q")],
+                  [boton("Ejecutar (Haiku)", "H"), boton("Ejecutar (Sonnet)", "S")],
                   [boton("Que lo planifique el arquitecto", "P")]]
     else:
         nota = f"Hoy van {usadas} de {tope} corridas: ya no entran más, solo podés crearla sin ejecutar."

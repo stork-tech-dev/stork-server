@@ -127,6 +127,12 @@ class Panel(unittest.TestCase):
         self.assertIn("Hoy van 4 de 10 corridas", r.text)
         self.assertIn('value="espera"', r.text)
 
+    def test_el_formulario_propone_que_stork_decida_por_defecto(self):
+        self.entrar()
+        html = self.http.get("/tareas/nueva").text
+        self.assertRegex(html, r'value="Q" checked')
+        self.assertLess(html.index('value="Q"'), html.index('value="H"'))
+
     def test_el_inicio_resume_el_dia(self):
         r = self.entrar()
         self.assertEqual(r.status_code, 200)

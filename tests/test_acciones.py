@@ -129,7 +129,7 @@ class Acciones(unittest.TestCase):
             correr("M", GitHubFalso(pr=pr()), "")
 
     def test_lanzar_una_tarea_sin_ejecutar(self):
-        for tipo, etiqueta in (("h", "dev"), ("s", "dev:sonnet"), ("p", "plan")):
+        for tipo, etiqueta in (("h", "dev"), ("s", "dev:sonnet"), ("p", "plan"), ("q", "ficha")):
             gh = GitHubFalso()
             r = correr(tipo, gh)
             self.assertEqual(gh.llamadas, [("quitar_etiqueta", 27, "espera"), ("quitar_etiqueta", 27, "ficha-lista"), ("poner_etiqueta", 27, etiqueta)])
