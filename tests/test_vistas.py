@@ -56,11 +56,11 @@ class Vistas(unittest.TestCase):
         self.assertRegex(html, r'<path class="rec"')                            # los tramos recorridos se iluminan
         self.assertGreater(html.rindex("Por dónde va"), html.rindex("</summary>") if "</summary>" in html else 0)  # al final
 
-    def test_el_mapa_de_la_tarea_va_despues_de_la_ficha_y_el_riesgo(self):
+    def test_el_mapa_de_la_tarea_va_antes_del_recorrido(self):
         t = tarea(7, "pr_listo", pr=PR, ficha={**FICHA}, riesgo={"nivel": "alto", "motivos": ["x"], "sha": "8e609bf", "modo": "codigo"})
         html = self.pagina_tarea(t)
-        self.assertGreater(html.index("Por dónde va"), html.index("<summary>Riesgo</summary>"))
-        self.assertGreater(html.index("Por dónde va"), html.index("<summary>Ficha</summary>"))
+        self.assertLess(html.index("Por dónde va"), html.index("Recorrido"))
+        self.assertLess(html.index("Por dónde va"), html.index("Línea de tiempo"))
 
     def test_el_mapa_arranca_del_lado_donde_esta_la_tarea(self):
         derecha = self.pagina_tarea(tarea(7, "pr_listo", pr=PR, riesgo={"nivel": "alto", "motivos": ["x"], "sha": "8e609bf", "modo": "codigo"}))
