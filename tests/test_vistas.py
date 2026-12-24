@@ -3,7 +3,7 @@ import unittest
 from dataclasses import replace
 
 from ayudas import LectorFalso, P, PR, tarea
-from app.panel.vistas import _linea, ctx_consumo, ctx_planta, ctx_proyecto, ctx_proyectos, ctx_tarea, entorno
+from app.panel.vistas import _linea, ctx_consumo, ctx_inicio, ctx_planta, ctx_proyecto, ctx_proyectos, ctx_tarea, entorno
 
 FICHA = {"que": "Hacer algo", "prueba": ["Se ve"], "dudas": ["¿Cuál?"], "alcance": ["a.py"], "complejidad": "media",
          "sugerido": "sonnet", "grande": True, "modelo": "sonnet", "pedido": "0123456789abcdef", "actual": True}
@@ -126,6 +126,28 @@ class Vistas(unittest.TestCase):
         self.assertNotIn("<script>x", html)
 
 
+    def test_inicio_agrupa_lo_que_espera_lo_que_corre_y_lo_hecho(self):
+        ctx = ctx_inicio(self.lector, "2026-12-16")
+        self.assertEqual([i["t"].numero for i in ctx["decision"]], [1, 4])
+        self.assertEqual([i["t"].numero for i in ctx["marcha"]], [2, 5])
+        self.assertEqual([i["t"].numero for i in ctx["hechas"]], [3])
+        self.assertEqual((ctx["corridas"], ctx["tope"], ctx["uso"]), (4, 10, 40))
+        self.assertTrue(ctx["en_curso"])
+
+    def test_inicio_consumo_de_hoy_y_del_mes(self):
+        ctx = ctx_inicio(self.lector, "2026-12-17")
+        self.assertAlmostEqual(ctx["consumo_hoy"], 0.95)
+        self.assertAlmostEqual(ctx["consumo_mes"], 0.95)
+        self.assertAlmostEqual(ctx_inicio(self.lector, "2026-12-18")["consumo_hoy"], 0)
+        self.assertAlmostEqual(ctx_inicio(self.lector, "2027-01-02")["consumo_mes"], 0)
+
+    def test_inicio_sin_tareas_muestra_los_vacios(self):
+        html = entorno().get_template("inicio.html").render(csrf="tok", aviso="", aviso_github="", refrescar=False, pagina="inicio",
+                                                            **ctx_inicio(LectorFalso([]), "2026-12-16"))
+        self.assertIn("Nada espera tu decisión", html)
+        self.assertIn("Nada en marcha", html)
+        self.assertIn("Todavía no se terminó nada hoy", html)
+
     def test_renderizan_todas_las_paginas(self):
         pr = PR
         plan = [{"titulo": "Modelo", "modelo": "haiku"}, {"titulo": "Pantalla", "modelo": "sonnet"}]
@@ -135,6 +157,8 @@ class Vistas(unittest.TestCase):
         env = entorno()
         comun = dict(csrf="tok", aviso="", aviso_github="", refrescar=False)
         paginas = {"login.html": {"pagina": "login"},
+                   "inicio.html": {**ctx_inicio(lector, "2026-12-16"), "pagina": "inicio"},
+                   "fabrica.html": {"pagina": "fabrica"},
                    "planta.html": {**ctx_planta(lector, "", "2026-12-16"), "pagina": "planta"},
                    "tarea.html": {**ctx_tarea(lector, "o/r", 2), "pagina": "tareas"},
                    "proyectos.html": {**ctx_proyectos(lector), "pagina": "proyectos"},
@@ -143,6 +167,9 @@ class Vistas(unittest.TestCase):
         for nombre, ctx in paginas.items():
             html = env.get_template(nombre).render(**comun, **ctx)
             self.assertIn("</html>", html, nombre)
+        inicio = env.get_template("inicio.html").render(**comun, **paginas["inicio.html"])
+        self.assertIn('name="accion" value="m"', inicio)      # PR listo: botón Mergear
+        self.assertIn('name="csrf" value="tok"', inicio)
         planta = env.get_template("planta.html").render(**comun, **paginas["planta.html"])
         self.assertIn('name="accion" value="m"', planta)      # PR listo: botón Mergear
         self.assertIn('name="accion" value="e"', planta)      # plan listo: Ejecutar

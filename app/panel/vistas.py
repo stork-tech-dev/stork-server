@@ -80,6 +80,18 @@ def ctx_planta(lector, repo, hoy):
             "en_curso": bool(de("en_curso", "en_cola"))}  # hace que la página se recargue
 
 
+def ctx_inicio(lector, hoy):
+    """Resumen del día: reutiliza los grupos de la Planta y suma el consumo del mes."""
+    p = ctx_planta(lector, "", hoy)
+    grupos = {clave: items for clave, _, items in p["grupos"]}
+    mes = hoy[:7]
+    consumo_mes = sum(x["usd"] for t in _todas(lector) for x in t.pasos if _dia(x.get("hora"))[:7] == mes)
+    uso = min(100, round(100 * p["corridas"] / p["tope"])) if p["tope"] else 0
+    return {"decision": grupos["toca"], "marcha": grupos["marcha"] + grupos["cola"], "hechas": grupos["hechas"],
+            "corridas": p["corridas"], "tope": p["tope"], "uso": uso,
+            "consumo_hoy": p["consumo_hoy"], "consumo_mes": consumo_mes, "en_curso": p["en_curso"]}
+
+
 ETAPAS = {"ficha": "Ficha", "arquitecto": "Arquitecto", "programar": "Dev", "qa": "QA", "supervisor": "Supervisor",
           "revisor": "Revisor", "aprobador": "Aprobador"}
 

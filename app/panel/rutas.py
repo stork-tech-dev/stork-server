@@ -94,18 +94,19 @@ def crear_panel(config, gh, tg, lector, sesiones, limitador, ahora):
                           refrescar=refrescar and bool(ctx.get("en_curso")), pagina=pagina_clave, **ctx)
         return ver
 
-    protegida("/", "planta.html",
-              lambda r, kw: vistas.ctx_planta(lector, r.query_params.get("repo", ""), ahora().strftime("%Y-%m-%d")),
-              True, "planta")
+    planta = lambda r, kw: vistas.ctx_planta(lector, r.query_params.get("repo", ""), ahora().strftime("%Y-%m-%d"))
+    protegida("/", "inicio.html", lambda r, kw: vistas.ctx_inicio(lector, ahora().strftime("%Y-%m-%d")), True, "inicio")
+    protegida("/planta", "planta.html", planta, True, "planta")
 
     @router.get("/tareas")
     def tareas(request: Request):
         if not sesion_de(request):
             return a_login()
         consulta = request.url.query
-        return RedirectResponse(f"/?{consulta}" if consulta else "/", status_code=303)
+        return RedirectResponse(f"/planta?{consulta}" if consulta else "/planta", status_code=303)
     protegida("/proyectos", "proyectos.html", lambda r, kw: vistas.ctx_proyectos(lector), False, "proyectos")
     protegida("/consumo", "consumo.html", lambda r, kw: vistas.ctx_consumo(lector), False, "consumo")
+    protegida("/fabrica", "fabrica.html", lambda r, kw: {}, False, "fabrica")
 
     @router.get("/tarea/{dueno}/{repo}/{numero}")
     def tarea(request: Request, dueno: str, repo: str, numero: int):
@@ -156,7 +157,7 @@ def crear_panel(config, gh, tg, lector, sesiones, limitador, ahora):
         lector.invalidar()
         aviso = (f"Tarea #{issue['number']} creada {nueva_tarea.NOMBRES[modo]}." if creada
                  else f"Ya existía la #{issue['number']}: no se creó otra.")
-        return RedirectResponse(f"/?aviso={quote(aviso)}", status_code=303)
+        return RedirectResponse(f"/planta?aviso={quote(aviso)}", status_code=303)
 
     @router.post("/accion")
     async def accion(request: Request):

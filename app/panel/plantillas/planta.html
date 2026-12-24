@@ -5,8 +5,8 @@
   <p class="sub">Hoy {{ corridas }} de {{ tope }} corridas · {{ consumo_hoy|usd }}</p>
   <div class="acciones" style="margin-top:12px">
     <a class="btn" href="/tareas/nueva">Nueva tarea</a>
-    <a class="btn2{% if not repo %} activo{% endif %}" href="/">Todos</a>
-    {% for r in repos %}<a class="btn2{% if r == repo %} activo{% endif %}" href="/?repo={{ r|urlencode }}">{{ r }}</a>{% endfor %}
+    <a class="btn2{% if not repo %} activo{% endif %}" href="/planta">Todos</a>
+    {% for r in repos %}<a class="btn2{% if r == repo %} activo{% endif %}" href="/planta?repo={{ r|urlencode }}">{{ r }}</a>{% endfor %}
   </div></header>
 {% for clave, titulo, items in grupos if items %}
 <section class="grupo grupo-{{ clave }}"><h2>{{ titulo }} · {{ items|length }}</h2>

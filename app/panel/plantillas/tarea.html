@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% import "_macros.html" as m %}
 {% block cuerpo %}
-<header><p class="mudo"><a class="enlace" href="/">← Planta</a> · {{ t.repo }}</p>
+<header><p class="mudo"><a class="enlace" href="/planta">← Planta</a> · {{ t.repo }}</p>
   <h1>#{{ t.numero }} · {{ t.titulo }}</h1>
   <p class="sub">{{ m.chip(t.estado) }} {{ m.riesgo(t.riesgo) }} Creada el {{ t.creada|fecha }} por {{ t.autor }} · {{ total|usd }}</p></header>
 {% if decision %}{% call m.tarjeta('Qué te toca') %}{{ m.decidir(t, decision, csrf, false) }}{% endcall %}{% endif %}

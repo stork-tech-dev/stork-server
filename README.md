@@ -1,6 +1,6 @@
 # stork-server
 
-Recibe los botones de los avisos de Telegram de Stork Agents y los ejecuta sobre GitHub: ejecutar un plan, descartar o reintentar una tarea y mergear un PR del agente (con confirmación). También crea tareas (`/tarea` en Telegram o la página Nueva tarea del panel). Además sirve un panel web (planta, proyectos y consumo) con el recorrido de cada tarea y su costo. No guarda estado: GitHub es la fuente de verdad.
+Recibe los botones de los avisos de Telegram de Stork Agents y los ejecuta sobre GitHub: ejecutar un plan, descartar o reintentar una tarea y mergear un PR del agente (con confirmación). También crea tareas (`/tarea` en Telegram o la página Nueva tarea del panel). Además sirve un panel web (inicio, planta, proyectos, consumo y fábrica) con el recorrido de cada tarea y su costo. No guarda estado: GitHub es la fuente de verdad.
 
 ## Variables
 
@@ -28,7 +28,11 @@ Cargá el resultado como `PANEL_PASSWORD_HASH`; el secreto de sesión se puede g
 
 Los secretos van solo como variables del servicio, nunca en el repo.
 
-**Planta** (`/`): un carril por tarea con sus estaciones (Ficha, Tu OK, Dev, Tests, QA, Riesgo, Merge; Plan y Sup. cuando participan). Lo que te toca aparece primero, con el motivo, qué autoriza tu respuesta y los botones. Debajo van las tareas en marcha, en cola y terminadas hoy.
+**Inicio** (`/`): el resumen del día: cuántas tareas esperan tu decisión y cuántas están en marcha, las corridas de hoy contra el tope, el costo de hoy y del mes, y debajo las listas de lo que te toca, lo que corre y lo terminado hoy.
+
+**Fábrica** (`/fabrica`): explicación con dibujos de cómo actúa la fábrica: los nueve roles, el mapa de caminos que puede tomar una tarea y el recorrido paso a paso. Es una página fija, no lee GitHub.
+
+**Planta** (`/planta`): un carril por tarea con sus estaciones (Ficha, Tu OK, Dev, Tests, QA, Riesgo, Merge; Plan y Sup. cuando participan). Lo que te toca aparece primero, con el motivo, qué autoriza tu respuesta y los botones. Debajo van las tareas en marcha, en cola y terminadas hoy.
 
 Cada tarea tiene su pantalla con una línea de tiempo: resultado, modelo, costo y duración de cada paso, más las observaciones del QA y el diagnóstico del supervisor. La hora es la del final de la corrida, así que los pasos de una misma corrida la comparten.
 

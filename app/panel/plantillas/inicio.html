@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block cuerpo %}
+<header><h1>Inicio</h1>
+  <p class="sub">El pulso de la fábrica hoy.</p>
+  <div class="acciones" style="margin-top:12px"><a class="btn" href="/tareas/nueva">Nueva tarea</a></div></header>
+<div class="rejilla chica">
+  <section class="tarjeta{% if decision %} tarjeta-toca{% endif %}"><span class="mudo">Esperan tu decisión</span><span class="cifra">{{ decision|length }}</span></section>
+  <section class="tarjeta"><span class="mudo">En marcha</span><span class="cifra">{{ marcha|length }}</span></section>
+  <section class="tarjeta"><span class="mudo">Corridas hoy</span><span class="cifra">{{ corridas }} / {{ tope }}</span>
+    <div class="barra" role="img" aria-label="{{ uso }}% del tope diario"><div style="width:{{ uso }}%"></div></div></section>
+  <section class="tarjeta"><span class="mudo">Costo hoy · mes</span><span class="cifra chico">{{ consumo_hoy|usd }}</span>
+    <span class="mudo">este mes {{ consumo_mes|usd }}</span></section>
+</div>
+<section class="grupo grupo-toca"><h2>Esperan tu decisión · {{ decision|length }}</h2>
+  {% for i in decision %}
+  <article class="fabrica">
+    <div><a class="enlace" href="/tarea/{{ i.t.repo }}/{{ i.t.numero }}">#{{ i.t.numero }} · {{ i.t.titulo }}</a>
+      <span class="mudo">{{ i.t.repo }}</span></div>
+    {{ m.decidir(i.t, i.decision, csrf) }}
+  </article>
+  {% else %}<p class="mudo">Nada espera tu decisión.</p>{% endfor %}
+</section>
+<section class="grupo grupo-marcha"><h2>En marcha · {{ marcha|length }}</h2>
+  {% for i in marcha %}
+  <article class="fabrica">
+    <div><a class="enlace" href="/tarea/{{ i.t.repo }}/{{ i.t.numero }}">#{{ i.t.numero }} · {{ i.t.titulo }}</a>
+      <span class="mudo">{{ i.t.repo }}</span></div>
+    {{ m.carril(i.carril) }}
+  </article>
+  {% else %}<p class="mudo">Nada en marcha.</p>{% endfor %}
+</section>
+<section class="grupo grupo-hechas"><h2>Hechas hoy · {{ hechas|length }}</h2>
+  {% for i in hechas %}
+  <article class="fabrica">
+    <div><a class="enlace" href="/tarea/{{ i.t.repo }}/{{ i.t.numero }}">#{{ i.t.numero }} · {{ i.t.titulo }}</a>
+      <span class="mudo">{{ i.t.repo }}</span></div>
+  </article>
+  {% else %}<p class="mudo">Todavía no se terminó nada hoy.</p>{% endfor %}
+</section>
+<p class="mudo">Los costos equivalen al precio de la API; no es lo que se factura en el plan.</p>
+{% endblock %}

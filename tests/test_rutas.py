@@ -35,7 +35,7 @@ class Panel(unittest.TestCase):
         return self.http.post("/accion", content=urlencode(datos), headers={"content-type": "application/x-www-form-urlencoded"}, follow_redirects=False)
 
     def test_sin_sesion_no_se_ve_nada(self):
-        for ruta in ["/", "/tareas", "/tarea/o/r/1", "/proyectos", "/consumo"]:
+        for ruta in ["/", "/planta", "/fabrica", "/tareas", "/tarea/o/r/1", "/proyectos", "/consumo"]:
             r = self.http.get(ruta, follow_redirects=False)
             self.assertEqual((r.status_code, r.headers["location"]), (303, "/login"), ruta)
         self.assertEqual(self.accion(accion="e", repo="o/r", numero="1").status_code, 303)
@@ -81,12 +81,12 @@ class Panel(unittest.TestCase):
 
     def test_html_del_titulo_se_escapa(self):
         self.entrar()
-        self.assertNotIn("<b>x</b>", self.http.get("/").text)
+        self.assertNotIn("<b>x</b>", self.http.get("/planta").text)
 
     def test_tareas_redirige_a_la_planta(self):
         self.entrar()
         r = self.http.get("/tareas?repo=o%2Fr", follow_redirects=False)
-        self.assertEqual((r.status_code, r.headers["location"]), (303, "/?repo=o%2Fr"))
+        self.assertEqual((r.status_code, r.headers["location"]), (303, "/planta?repo=o%2Fr"))
 
     def test_cabeceras_de_seguridad(self):
         self.entrar()
@@ -126,11 +126,41 @@ class Panel(unittest.TestCase):
         self.assertIn("Hoy van 4 de 10 corridas", r.text)
         self.assertIn('value="espera"', r.text)
 
+    def test_el_inicio_resume_el_dia(self):
+        r = self.entrar()
+        self.assertEqual(r.status_code, 200)
+        for texto in ("Esperan tu decisión", "En marcha", "Corridas hoy", "Costo", "Nueva tarea"):
+            self.assertIn(texto, r.text)
+        self.assertIn("4 / 10", r.text)
+
+    def test_el_menu_marca_la_pagina_activa(self):
+        self.entrar()
+        self.assertRegex(self.http.get("/").text, r'<a href="/" aria-current="page">Inicio</a>')
+        self.assertRegex(self.http.get("/planta").text, r'<a href="/planta" aria-current="page">Planta</a>')
+
+    def test_la_fabrica_se_ve_y_no_usa_style_ni_scripts_en_linea(self):
+        self.entrar()
+        r = self.http.get("/fabrica")
+        self.assertEqual(r.status_code, 200)
+        for rol in ("Orquestador", "Analista", "Arquitecto", "Developer", "QA", "Supervisor", "Cuatro revisores", "Aprobador", "Vos"):
+            self.assertIn(rol, r.text)
+        self.assertEqual(r.text.count('class="esc '), 8)
+        self.assertNotIn("<style", r.text)   # la CSP no permite estilos en bloque
+        self.assertNotIn("<script", r.text)
+        self.assertRegex(r.text, r'<a href="/fabrica" aria-current="page">Fábrica</a>')
+
+    def test_la_planta_vive_en_planta(self):
+        self.entrar()
+        r = self.http.get("/planta")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("Te toca", r.text)
+        self.assertIn('href="/planta?repo=o/r"', r.text)
+
     def test_crear_y_ejecutar(self):
         self.entrar()
         r = self.nueva(csrf=self.csrf())
         self.assertEqual(r.status_code, 303)
-        self.assertTrue(r.headers["location"].startswith("/?aviso="))
+        self.assertTrue(r.headers["location"].startswith("/planta?aviso="))
         crear = [x for x in self.gh.llamadas if x[0] == "crear"][0]
         self.assertEqual((crear[1], crear[2], crear[4]), ("o/r", "Arreglar el login", ["dev"]))
         self.assertIn("## Criterios de aceptación\n- uno\n- dos", crear[3])
