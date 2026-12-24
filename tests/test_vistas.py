@@ -46,6 +46,27 @@ class Vistas(unittest.TestCase):
         return entorno().get_template("tarea.html").render(csrf="tok", aviso="", aviso_github="", refrescar=False, pagina="tareas",
                                                            **ctx_tarea(lector, "o/r", tarea_.numero))
 
+    def test_un_pr_en_conflicto_se_ofrece_rehacerlo(self):
+        t = tarea(7, "conflicto", pr=PR, conflicto=True)
+        html = self.pagina_tarea(t)
+        self.assertIn("PR en conflicto", html)
+        self.assertIn('name="accion" value="r"', html)          # Rehacer = reintentar sobre la base actual
+        self.assertIn("Rehacer sobre la rama actual", html)
+        self.assertNotIn('name="accion" value="m"', html)       # no se puede mergear
+        self.assertIn("https://github.com/o/r/pull/9", html)
+
+    def test_en_un_plan_con_conflicto_no_se_ofrece_rehacer(self):
+        t = tarea(7, "conflicto", pr=PR, conflicto=True, plan=[{"titulo": "A", "modelo": "haiku"}])
+        html = self.pagina_tarea(t)
+        self.assertIn("PR en conflicto", html)
+        self.assertNotIn('name="accion" value="r"', html)       # el motor sigue sobre la rama existente: se resuelve en GitHub
+        self.assertIn("resolvelo en GitHub", html)
+
+    def test_el_conflicto_espera_tu_decision_en_inicio_y_planta(self):
+        lector = LectorFalso([tarea(7, "conflicto", pr=PR, conflicto=True)])
+        self.assertEqual([i["t"].numero for i in ctx_inicio(lector, "2026-12-16")["decision"]], [7])
+        self.assertIn("Rehacer sobre la rama actual", self.planta(lector))
+
     def test_la_tarjeta_de_revision_profunda(self):
         rev = {"sha": "abc1234", "estado": "completa", "revisores": 4, "refutados": 2,
                "hallazgos": [{"sev": "grave", "archivo": "app/auth.py", "linea": 12, "titulo": "Clave sin tiempo constante <b>",

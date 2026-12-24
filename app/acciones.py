@@ -45,7 +45,7 @@ def _validar_pr(pr, accion, nombre):
     if pr.get("mergeable") is None:
         raise Rechazado("GitHub todavía está calculando si se puede mergear: probá de nuevo")
     if pr["mergeable"] is False:
-        raise Rechazado("El PR tiene conflictos")
+        raise Rechazado("El PR tiene conflictos: otro cambio se fusionó antes. Reintentá la tarea para rehacerla sobre la rama actual")
 
 
 def ejecutar(accion, gh, repos, hora):

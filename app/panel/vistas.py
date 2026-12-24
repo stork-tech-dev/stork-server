@@ -14,7 +14,7 @@ from app.panel.lector import ZONA, hora
 AQUI = Path(__file__).parent
 PUNTOS = {"hecha": "hecha", "activa": "en curso", "toca": "te toca", "fallo": "falló o riesgo alto",
           "pendiente": "pendiente", "omitida": "no participa"}
-TOCA = ("plan_listo", "pr_listo", "borrador", "bloqueada", "sin_ejecutar", "ficha_lista")
+TOCA = ("plan_listo", "pr_listo", "conflicto", "borrador", "bloqueada", "sin_ejecutar", "ficha_lista")
 MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
 
 

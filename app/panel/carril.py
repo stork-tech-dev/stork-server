@@ -5,7 +5,7 @@ from app.panel import revision as revision_mod
 from app.panel.lector import MODELOS, recorrido
 
 FIJOS = {"integrada": "Fusionada", "descartada": "Descartada", "en_cola": "En cola", "sin_ejecutar": "Sin ejecutar",
-         "bloqueada": "Bloqueada", "borrador": "PR en borrador"}
+         "bloqueada": "Bloqueada", "borrador": "PR en borrador", "conflicto": "PR en conflicto"}
 
 
 @dataclass
@@ -94,6 +94,11 @@ def decision(t):
         motivo = "; ".join(t.riesgo["motivos"]) if alto else "PR listo"
         base = (t.pr.get("base") or {}).get("ref") or "la rama principal"
         si = f"Fusionar el PR #{t.pr['number']} en {base}"
+    elif t.estado == "conflicto":
+        motivo = "PR en conflicto: otro cambio se fusionó antes sobre lo mismo"
+        si = "" if t.plan else "Rehacer la tarea sobre la rama actual; el PR se actualiza solo"
+        if t.plan:
+            motivo += "; en un plan resolvelo en GitHub"
     elif t.estado == "borrador":
         motivo = "; ".join(t.riesgo["motivos"] if t.riesgo else []) or "PR en borrador"
     elif t.estado == "bloqueada":

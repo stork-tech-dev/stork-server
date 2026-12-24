@@ -67,9 +67,10 @@ class Tarea:
     riesgo: dict | None = None  # lo calcula el motor; solo si es del commit actual del PR
     ficha: dict | None = None  # la ficha del motor; "actual" dice si el issue sigue igual que cuando se escribió
     revision: dict | None = None  # informe de la revisión profunda; solo si es del commit actual del PR
+    conflicto: bool = False  # el PR abierto no se puede fusionar: otro cambio entró antes sobre lo mismo
 
 
-def estado_de(issue, pr, corre, plan, pasos):
+def estado_de(issue, pr, corre, plan, pasos, conflicto=False):
     if issue["state"] == "closed":
         return "integrada" if pr and pr.get("merged_at") else "descartada"
     etiquetas = {e["name"] for e in issue.get("labels", [])}
@@ -80,6 +81,8 @@ def estado_de(issue, pr, corre, plan, pasos):
     if "espera" in etiquetas:
         return "sin_ejecutar"
     if pr and pr["state"] == "open":
+        if conflicto:
+            return "conflicto"
         return "borrador" if pr.get("draft") else "pr_listo"
     if corre:
         return "en_curso"
@@ -243,6 +246,15 @@ def recorrido(t):
     return r
 
 
+def _en_conflicto(futuro):
+    """GitHub calcula si un PR se puede fusionar la primera vez que alguien lo mira: hasta entonces `mergeable` es null, y no se marca."""
+    try:
+        detalle = futuro.result()
+    except ErrorGitHub:
+        return False
+    return detalle.get("mergeable") is False or detalle.get("mergeable_state") == "dirty"
+
+
 def _plan_de(comentarios):
     for c in comentarios:
         if (c.get("user") or {}).get("login") == costos.BOT and (c.get("body") or "").startswith(MARCA_PLAN):
@@ -342,6 +354,8 @@ class Lector:
             ref = (pr.get("head") or {}).get("ref", "")
             if ref.startswith("agent/") and ref[6:].isdigit():
                 prs.setdefault(int(ref[6:]), pr)
+        # El listado de PR no dice si se pueden fusionar: eso está en el detalle de cada PR abierto.
+        detalles = {n: self._pool.submit(self.gh.pr, repo, pr["number"]) for n, pr in prs.items() if pr.get("state") == "open"}
         corridas_de = {}
         for r in f_curso.result() + f_cola.result():
             if m := re.match(r"#(\d+)", r.get("display_title") or ""):
@@ -365,12 +379,13 @@ class Lector:
             ficha = ficha_mod.desde_comentarios(comentarios)
             if ficha:
                 ficha["actual"] = ficha["pedido"] == ficha_mod.huella(issue["title"], issue.get("body"))
-            estado = estado_de(issue, pr, n in numeros, plan, pasos)
+            conflicto = n in detalles and _en_conflicto(detalles[n])
+            estado = estado_de(issue, pr, n in numeros, plan, pasos, conflicto)
             if estado == "en_curso" and corridas_de.get(n):
                 trabajos_de[n] = self._pool.submit(self.gh.trabajos, repo, corridas_de[n])
             tareas.append(Tarea(repo, n, issue["title"], estado, issue["created_at"], (issue.get("user") or {}).get("login", ""),
                                 (pr or {}).get("merged_at") or issue.get("closed_at") or "", issue.get("html_url", ""),
-                                pr, plan, pasos, etiquetas, [], riesgo, ficha, revision=revision))
+                                pr, plan, pasos, etiquetas, [], riesgo, ficha, revision=revision, conflicto=conflicto))
         for t in tareas:
             if t.numero in trabajos_de:
                 try:

@@ -116,6 +116,10 @@ class Acciones(unittest.TestCase):
                     correr(tipo, gh, "8e609bf")
                 self.assertEqual(gh.llamadas, [], nombre)
 
+    def test_el_conflicto_explica_como_seguir(self):
+        with self.assertRaisesRegex(Rechazado, "conflictos.*Reintentá la tarea"):
+            correr("M", GitHubFalso(pr=pr(mergeable=False)), "8e609bf")
+
     def test_mergeable_todavia_no_calculado(self):
         with self.assertRaisesRegex(Rechazado, "calculando"):
             correr("M", GitHubFalso(pr=pr(mergeable=None)), "8e609bf")

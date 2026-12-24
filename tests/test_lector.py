@@ -51,6 +51,18 @@ class Estados(unittest.TestCase):
             self.assertEqual(estado_de(issue, pr_, corre, plan, pasos), esperado)
 
 
+class ConConflicto(unittest.TestCase):
+    def test_estado_de_un_pr_en_conflicto(self):
+        pr = {"state": "open", "draft": False, "merged_at": None}
+        issue = {"state": "open", "labels": []}
+        self.assertEqual(estado_de(issue, pr, False, None, [], conflicto=True), "conflicto")
+        self.assertEqual(estado_de(issue, {**pr, "draft": True}, False, None, [], conflicto=True), "conflicto")
+        self.assertEqual(estado_de(issue, pr, False, None, []), "pr_listo")
+        # un PR cerrado o integrado no está en conflicto
+        self.assertEqual(estado_de({"state": "closed", "labels": []}, {**pr, "state": "closed", "merged_at": "x"}, False, None, [],
+                                   conflicto=True), "integrada")
+
+
 class Recorrido(unittest.TestCase):
     def estados(self, filas):
         return [(e.clave, e.estado) for e in filas]
@@ -204,6 +216,7 @@ class EnVivo(unittest.TestCase):
 class GitHubFalso:
     def __init__(self):
         self.pedidos, self.fallar = [], False
+        self.lista_prs, self.mergeable, self.fallar_pr = [], True, False
         self.lista = [{"number": 5, "title": "Algo", "state": "open", "created_at": "2026-12-17T13:00:00Z", "updated_at": "u1",
                        "user": {"login": "yo"}, "labels": [{"name": "dev"}], "html_url": "u"},
                       {"number": 6, "title": "Ajeno", "state": "open", "created_at": "2026-12-17T13:00:00Z", "updated_at": "u1",
@@ -216,7 +229,13 @@ class GitHubFalso:
         return self.lista
 
     def prs(self, repo):
-        return []
+        return self.lista_prs
+
+    def pr(self, repo, n):
+        self.pedidos.append(f"pr{n}")
+        if self.fallar_pr:
+            raise ErrorGitHub("502 mal")
+        return {"number": n, "mergeable": self.mergeable, "mergeable_state": "dirty" if self.mergeable is False else "clean"}
 
     def comentarios(self, repo, n):
         self.pedidos.append(f"c{n}")
@@ -416,6 +435,44 @@ class LectorTest(unittest.TestCase):
         gh.issues = lambda repo: (barrera.wait(), issues(repo))[1]
         gh.corridas = lambda repo, **f: (barrera.wait(), corridas(repo, **f))[1]
         self.assertEqual([t.numero for t in self.lector.tareas("o/r")], [5])
+
+    def con_pr(self, abierto=True):
+        self.gh.lista_prs = [{"number": 9, "state": "open" if abierto else "closed", "draft": False, "merged_at": None,
+                              "head": {"ref": "agent/5", "sha": "abc1234" + "0" * 33}}]
+        self.gh.lista[0]["labels"] = []
+
+    def test_un_pr_que_no_se_puede_fusionar_es_conflicto(self):
+        self.con_pr()
+        self.gh.mergeable = False
+        t = self.lector.tareas("o/r")[0]
+        self.assertEqual((t.estado, t.conflicto), ("conflicto", True))
+
+    def test_un_pr_limpio_sigue_listo(self):
+        self.con_pr()
+        t = self.lector.tareas("o/r")[0]
+        self.assertEqual((t.estado, t.conflicto), ("pr_listo", False))
+
+    def test_si_github_todavia_calcula_no_se_marca_conflicto(self):
+        self.con_pr()
+        self.gh.mergeable = None
+        self.assertEqual(self.lector.tareas("o/r")[0].estado, "pr_listo")
+
+    def test_si_falla_el_detalle_del_pr_no_se_cae_la_lectura(self):
+        self.con_pr()
+        self.gh.fallar_pr = True
+        self.assertEqual(self.lector.tareas("o/r")[0].estado, "pr_listo")
+
+    def test_el_detalle_solo_se_pide_para_prs_abiertos(self):
+        self.con_pr(abierto=False)
+        self.lector.tareas("o/r")
+        self.assertNotIn("pr9", self.gh.pedidos)
+
+    def test_el_conflicto_se_ve_al_releer(self):
+        self.con_pr()
+        self.assertEqual(self.lector.tareas("o/r")[0].estado, "pr_listo")
+        self.gh.mergeable = False
+        self.t[0] += 61
+        self.assertEqual(self.lector.tareas("o/r")[0].estado, "conflicto")
 
     def test_una_tarea_sin_ejecutar_es_tarea(self):
         self.gh.lista.append({"number": 7, "title": "Esperando", "state": "open", "created_at": "2026-12-17T13:00:00Z",
