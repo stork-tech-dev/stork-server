@@ -1,5 +1,8 @@
 """Contextos de cada página (puros) y el entorno de Jinja2."""
+import gzip
+import hashlib
 from datetime import datetime
+from functools import lru_cache
 from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
@@ -30,10 +33,18 @@ def _mes(iso):
     return datetime.fromisoformat(iso.replace("Z", "+00:00")).astimezone(ZONA).strftime("%Y-%m") if iso else ""
 
 
+@lru_cache(maxsize=1)
+def css():
+    """El CSS del panel: texto, versión comprimida y una huella. La huella va en la URL, así el navegador lo guarda hasta que cambie."""
+    cuerpo = (AQUI / "estatico" / "panel.css").read_bytes()
+    huella = hashlib.sha256(cuerpo).hexdigest()[:12]
+    return {"cuerpo": cuerpo, "gzip": gzip.compress(cuerpo, 9, mtime=0), "version": huella, "etag": f'"{huella}"'}
+
+
 def entorno():
     env = Environment(loader=FileSystemLoader(AQUI / "plantillas"), autoescape=select_autoescape(["html"]))
     env.filters.update({"usd": _usd, "fecha": _fecha, "mes": _mes})
-    env.globals.update({"PUNTOS": PUNTOS, "costo_total": lambda t: costos.total(t.pasos),
+    env.globals.update({"css_version": css()["version"], "PUNTOS": PUNTOS, "costo_total": lambda t: costos.total(t.pasos),
                        "resumen_revision": revision_mod.resumen})
     return env
 

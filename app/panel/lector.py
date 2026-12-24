@@ -1,8 +1,11 @@
 """Arma tareas, estados y recorridos con lo que hay en GitHub. No guarda nada: todo se recalcula."""
 import base64
 import json
+import logging
 import re
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
@@ -10,6 +13,7 @@ from zoneinfo import ZoneInfo
 from app.github import ErrorGitHub
 from app.panel import costos, ficha as ficha_mod, revision as revision_mod, riesgo as riesgo_mod
 
+registro = logging.getLogger("stork")
 ZONA = ZoneInfo("America/Argentina/Buenos_Aires")
 MARCA_PLAN = "<!-- stork-plan:"
 ETIQUETAS_STORK = {"dev", "dev:sonnet", "plan", "ok", "bloqueada", "espera", "ficha", "ficha-lista", "aprobada"}
@@ -251,29 +255,72 @@ def _plan_de(comentarios):
 
 
 class Lector:
-    def __init__(self, gh, repos, ahora=time.monotonic, ttl=60, max_por_dia=10):
+    """Lee GitHub y guarda el resultado. Dos ideas para que el panel responda al instante:
+    un hilo (`arrancar`) mantiene el caché al día, y si una página lo encuentra vencido igual contesta con lo último
+    que había (`servir_viejo`) mientras se refresca aparte. Tras una acción (`invalidar`) sí se espera lo fresco."""
+
+    def __init__(self, gh, repos, ahora=time.monotonic, ttl=60, max_por_dia=10, servir_viejo=False):
         self.gh, self.repos, self._ahora, self._ttl, self.max_por_dia = gh, set(repos), ahora, ttl, max_por_dia
-        self._cache, self._comentarios, self.aviso = {}, {}, ""
+        self.servir_viejo = servir_viejo
+        self._cache, self._comentarios, self.aviso = {}, {}, ""  # _cache: clave -> (momento o None si está sucio, valor)
+        self._candados, self._guarda, self._refrescando = {}, threading.Lock(), set()
+        self._pool = ThreadPoolExecutor(max_workers=8, thread_name_prefix="gh")  # lecturas en paralelo
+        self._fondo = ThreadPoolExecutor(max_workers=1, thread_name_prefix="fondo")  # refrescos que nadie espera
+        self._parado, self._hilo = threading.Event(), None
 
     def _vigencia(self, valor):
         """Con una tarea en curso o en cola se relee más seguido: la corrida puede tardar en aparecer."""
         activa = isinstance(valor, list) and any(getattr(t, "estado", "") in ("en_curso", "en_cola") for t in valor)
         return min(self._ttl, 10) if activa else self._ttl
 
+    def _vigente(self, hit):
+        return bool(hit) and hit[0] is not None and self._ahora() - hit[0] < self._vigencia(hit[1])
+
+    def _candado(self, clave):
+        with self._guarda:
+            return self._candados.setdefault(clave, threading.Lock())
+
+    def _refrescar(self, clave, calcular):
+        """Lee de GitHub. Si dos piden lo mismo a la vez, uno lee y el otro reutiliza el resultado."""
+        with self._candado(clave):
+            hit = self._cache.get(clave)
+            if self._vigente(hit):
+                return hit[1]
+            try:
+                valor = calcular()
+            except ErrorGitHub as error:
+                if hit:
+                    self.aviso = f"GitHub no respondió ({error}): se muestra lo último que se pudo leer."
+                    return hit[1]
+                raise
+            self.aviso = ""
+            self._cache[clave] = (self._ahora(), valor)
+            return valor
+
+    def _en_segundo_plano(self, clave, calcular):
+        with self._guarda:
+            if clave in self._refrescando:
+                return
+            self._refrescando.add(clave)
+
+        def tarea():
+            try:
+                self._refrescar(clave, calcular)
+            except Exception:  # noqa: BLE001 - un refresco de fondo nunca debe tumbar nada
+                registro.exception("No se pudo refrescar %s", clave)
+            finally:
+                with self._guarda:
+                    self._refrescando.discard(clave)
+        self._fondo.submit(tarea)
+
     def _cacheado(self, clave, calcular):
         hit = self._cache.get(clave)
-        if hit and self._ahora() - hit[0] < self._vigencia(hit[1]):
+        if self._vigente(hit):
             return hit[1]
-        try:
-            valor = calcular()
-        except ErrorGitHub as error:
-            if hit:
-                self.aviso = f"GitHub no respondió ({error}): se muestra lo último que se pudo leer."
-                return hit[1]
-            raise
-        self.aviso = ""
-        self._cache[clave] = (self._ahora(), valor)
-        return valor
+        if hit and hit[0] is not None and self.servir_viejo:
+            self._en_segundo_plano(clave, calcular)
+            return hit[1]
+        return self._refrescar(clave, calcular)
 
     def _comentarios_de(self, repo, issue):
         clave = (repo, issue["number"])
@@ -285,24 +332,28 @@ class Lector:
         return lista
 
     def _calcular(self, repo):
+        # Las cuatro listas no dependen entre sí: se piden juntas.
+        f_prs = self._pool.submit(self.gh.prs, repo)
+        f_curso = self._pool.submit(self.gh.corridas, repo, status="in_progress")
+        f_cola = self._pool.submit(self.gh.corridas, repo, status="queued")
+        f_issues = self._pool.submit(self.gh.issues, repo)
         prs = {}
-        for pr in self.gh.prs(repo):
+        for pr in f_prs.result():
             ref = (pr.get("head") or {}).get("ref", "")
             if ref.startswith("agent/") and ref[6:].isdigit():
                 prs.setdefault(int(ref[6:]), pr)
-        corriendo = self.gh.corridas(repo, status="in_progress") + self.gh.corridas(repo, status="queued")
         corridas_de = {}
-        for r in corriendo:
+        for r in f_curso.result() + f_cola.result():
             if m := re.match(r"#(\d+)", r.get("display_title") or ""):
                 corridas_de.setdefault(int(m.group(1)), r.get("id"))
         numeros = set(corridas_de)
-        tareas = []
-        for issue in self.gh.issues(repo):
+        relevantes = [i for i in f_issues.result()
+                      if i["number"] in prs or i["number"] in numeros or ETIQUETAS_STORK & {e["name"] for e in i.get("labels", [])}]
+        todos_los_comentarios = list(self._pool.map(lambda i: self._comentarios_de(repo, i), relevantes))
+        tareas, trabajos_de = [], {}
+        for issue, comentarios in zip(relevantes, todos_los_comentarios):
             n = issue["number"]
             etiquetas = [e["name"] for e in issue.get("labels", [])]
-            if not (n in prs or n in numeros or ETIQUETAS_STORK & set(etiquetas)):
-                continue
-            comentarios = self._comentarios_de(repo, issue)
             pasos, plan = costos.desde_comentarios(comentarios), _plan_de(comentarios)
             pr = prs.get(n)
             riesgo = riesgo_mod.desde_comentarios(comentarios)
@@ -315,30 +366,72 @@ class Lector:
             if ficha:
                 ficha["actual"] = ficha["pedido"] == ficha_mod.huella(issue["title"], issue.get("body"))
             estado = estado_de(issue, pr, n in numeros, plan, pasos)
-            trabajos = []
             if estado == "en_curso" and corridas_de.get(n):
-                try:
-                    trabajos = self.gh.trabajos(repo, corridas_de[n])
-                except ErrorGitHub:
-                    trabajos = []  # sin el detalle en vivo, el recorrido sigue con lo que hay
+                trabajos_de[n] = self._pool.submit(self.gh.trabajos, repo, corridas_de[n])
             tareas.append(Tarea(repo, n, issue["title"], estado, issue["created_at"], (issue.get("user") or {}).get("login", ""),
                                 (pr or {}).get("merged_at") or issue.get("closed_at") or "", issue.get("html_url", ""),
-                                pr, plan, pasos, etiquetas, trabajos, riesgo, ficha, revision=revision))
+                                pr, plan, pasos, etiquetas, [], riesgo, ficha, revision=revision))
+        for t in tareas:
+            if t.numero in trabajos_de:
+                try:
+                    t.trabajos = trabajos_de[t.numero].result()
+                except ErrorGitHub:
+                    t.trabajos = []  # sin el detalle en vivo, el recorrido sigue con lo que hay
         return tareas
 
+    def _leer_corridas_hoy(self, repo):
+        return self.gh.corridas(repo, created=f">={datetime.now(timezone.utc).strftime('%Y-%m-%d')}")
+
+    def _claves(self, repo):
+        return ((("t", repo), lambda: self._calcular(repo)), (("h", repo), lambda: self._leer_corridas_hoy(repo)))
+
     def invalidar(self):
-        """Después de una acción: la próxima lectura va a GitHub."""
-        self._cache.clear()
+        """Después de una acción: lo guardado queda sucio. La próxima lectura espera a GitHub (y si no responde, usa lo viejo)."""
+        for clave, (_, valor) in list(self._cache.items()):
+            self._cache[clave] = (None, valor)
+
+    def mantener(self):
+        """Una vuelta del mantenimiento: relee lo que venció, así las visitas encuentran todo al día."""
+        for repo in sorted(self.repos):
+            for clave, calcular in self._claves(repo):
+                if self._vigente(self._cache.get(clave)):
+                    continue
+                try:
+                    self._refrescar(clave, calcular)
+                except ErrorGitHub as error:
+                    registro.warning("GitHub no respondió al refrescar %s: %s", clave, error)
+
+    def arrancar(self, intervalo=2.0):
+        if self._hilo:
+            return
+
+        def bucle():
+            while not self._parado.is_set():
+                try:
+                    self.mantener()
+                except Exception:  # noqa: BLE001 - el hilo no se puede morir por un error suelto
+                    registro.exception("Falló el mantenimiento del caché")
+                self._parado.wait(intervalo)
+        self._hilo = threading.Thread(target=bucle, daemon=True, name="lector")
+        self._hilo.start()
+
+    def parar(self):
+        self._parado.set()
+        if self._hilo:
+            self._hilo.join(timeout=5)
+        self._fondo.shutdown(wait=False)
+        self._pool.shutdown(wait=False)
 
     def tareas(self, repo):
         if repo.lower() not in self.repos:
             return []
-        return self._cacheado(("t", repo), lambda: self._calcular(repo))
+        clave, calcular = self._claves(repo)[0]
+        return self._cacheado(clave, calcular)
 
     def tarea(self, repo, n):
         return next((t for t in self.tareas(repo) if t.numero == n), None)
 
     def corridas_hoy(self, repo):
-        hoy = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-        corridas = self._cacheado(("h", repo), lambda: self.gh.corridas(repo, created=f">={hoy}"))
+        clave, calcular = self._claves(repo)[1]
+        corridas = self._cacheado(clave, calcular)
         return sum(1 for r in corridas if r.get("conclusion") != "skipped")

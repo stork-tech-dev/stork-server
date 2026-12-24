@@ -9,11 +9,12 @@ class ErrorGitHub(Exception):
 class GitHub:
     def __init__(self, token, cliente=None):
         self.http = cliente or httpx.Client(base_url="https://api.github.com", timeout=20)
+        self._etags = {}  # (ruta, parámetros) -> (etag, datos): si GitHub dice "sin cambios" (304) se reutiliza, y no gasta cuota
         self.http.headers.update({"Authorization": f"Bearer {token}",
                                   "Accept": "application/vnd.github+json",
                                   "X-GitHub-Api-Version": "2022-11-28"})
 
-    def _pedir(self, metodo, ruta, **datos):
+    def _enviar(self, metodo, ruta, **datos):
         r = self.http.request(metodo, ruta, **datos)
         if r.status_code >= 400:
             try:
@@ -21,7 +22,24 @@ class GitHub:
             except ValueError:
                 mensaje = ""
             raise ErrorGitHub(f"{r.status_code} {mensaje}".strip())
+        return r
+
+    def _pedir(self, metodo, ruta, **datos):
+        r = self._enviar(metodo, ruta, **datos)
         return r.json() if r.content else {}
+
+    def _leer(self, ruta, params, condicional):
+        if not condicional:
+            return self._pedir("GET", ruta, params=params)
+        clave = (ruta, tuple(sorted(params.items())))
+        previo = self._etags.get(clave)
+        r = self._enviar("GET", ruta, params=params, headers={"If-None-Match": previo[0]} if previo else {})
+        if r.status_code == 304 and previo:
+            return previo[1]
+        datos = r.json() if r.content else {}
+        if r.headers.get("etag"):
+            self._etags[clave] = (r.headers["etag"], datos)
+        return datos
 
     def nombre_repo(self, repo_id):
         return self._pedir("GET", f"/repositories/{repo_id}")["full_name"]
@@ -52,10 +70,10 @@ class GitHub:
         # GitHub rechaza el merge si la cabeza del PR ya no es `sha`.
         self._pedir("PUT", f"/repos/{repo}/pulls/{n}/merge", json={"sha": sha, "merge_method": "merge"})
 
-    def _lista(self, ruta, params, paginas=3):
+    def _lista(self, ruta, params, paginas=3, condicional=False):
         salida = []
         for pagina in range(1, paginas + 1):
-            r = self._pedir("GET", ruta, params={**params, "per_page": 100, "page": pagina})
+            r = self._leer(ruta, {**params, "per_page": 100, "page": pagina}, condicional)
             items = r.get("workflow_runs", []) if isinstance(r, dict) else r
             salida += items
             if len(items) < 100:
@@ -63,17 +81,18 @@ class GitHub:
         return salida
 
     def issues(self, repo):
-        todas = self._lista(f"/repos/{repo}/issues", {"state": "all", "sort": "updated", "direction": "desc"})
+        todas = self._lista(f"/repos/{repo}/issues", {"state": "all", "sort": "updated", "direction": "desc"},
+                             condicional=True)
         return [i for i in todas if "pull_request" not in i]
 
     def comentarios(self, repo, n):
         return self._lista(f"/repos/{repo}/issues/{n}/comments", {}, 2)
 
     def prs(self, repo):
-        return self._lista(f"/repos/{repo}/pulls", {"state": "all", "sort": "updated", "direction": "desc"})
+        return self._lista(f"/repos/{repo}/pulls", {"state": "all", "sort": "updated", "direction": "desc"}, condicional=True)
 
     def corridas(self, repo, **filtros):
-        return self._lista(f"/repos/{repo}/actions/workflows/stork.yml/runs", filtros, 1)
+        return self._lista(f"/repos/{repo}/actions/workflows/stork.yml/runs", filtros, 1, condicional=True)
 
     def id_repo(self, repo):
         return self._pedir("GET", f"/repos/{repo}")["id"]

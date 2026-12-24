@@ -1,11 +1,10 @@
 """Páginas y acciones del panel. Todo detrás de la contraseña."""
 import re
 from hmac import compare_digest
-from pathlib import Path
 from urllib.parse import parse_qs, quote
 
 from fastapi import APIRouter, Request
-from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from app import nueva as nueva_tarea
 from app.acciones import Rechazado
@@ -48,8 +47,15 @@ def crear_panel(config, gh, tg, lector, sesiones, limitador, ahora):
         return RedirectResponse("/login", status_code=303)
 
     @router.get("/panel.css")
-    def css():
-        return FileResponse(Path(__file__).parent / "estatico" / "panel.css", media_type="text/css", headers=CABECERAS)
+    def css(request: Request):
+        estatico = vistas.css()
+        cabeceras = {**CABECERAS, "Cache-Control": "public, max-age=31536000, immutable", "ETag": estatico["etag"],
+                     "Vary": "Accept-Encoding"}  # la URL lleva la huella (?v=): si el CSS cambia, cambia la URL
+        if request.headers.get("if-none-match") == estatico["etag"]:
+            return Response(status_code=304, headers=cabeceras)
+        if "gzip" in request.headers.get("accept-encoding", ""):
+            return Response(estatico["gzip"], media_type="text/css", headers={**cabeceras, "Content-Encoding": "gzip"})
+        return Response(estatico["cuerpo"], media_type="text/css", headers=cabeceras)
 
     @router.get("/login")
     def login(request: Request):

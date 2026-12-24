@@ -1,3 +1,4 @@
+import re
 import unittest
 from datetime import datetime
 from urllib.parse import urlencode
@@ -148,6 +149,26 @@ class Panel(unittest.TestCase):
         self.assertNotIn("<style", r.text)   # la CSP no permite estilos en bloque
         self.assertNotIn("<script", r.text)
         self.assertRegex(r.text, r'<a href="/fabrica" aria-current="page">Fábrica</a>')
+
+    def test_el_css_se_guarda_en_el_navegador_y_viaja_comprimido(self):
+        self.entrar()
+        pagina = self.http.get("/planta").text
+        version = re.search(r'href="/panel\.css\?v=([0-9a-f]+)"', pagina)
+        self.assertTrue(version)
+        r = self.http.get(f"/panel.css?v={version.group(1)}")
+        self.assertIn("immutable", r.headers["cache-control"])
+        self.assertEqual(r.headers["content-encoding"], "gzip")
+        self.assertIn("--fondo", r.text)
+        etag = r.headers["etag"]
+        self.assertEqual(self.http.get("/panel.css", headers={"if-none-match": etag}).status_code, 304)
+        sin = self.http.get("/panel.css", headers={"accept-encoding": "identity"})
+        self.assertNotIn("content-encoding", sin.headers)
+        self.assertIn("--fondo", sin.text)
+
+    def test_las_paginas_se_comprimen_salvo_que_traigan_datos_de_la_url(self):
+        self.entrar()
+        self.assertEqual(self.http.get("/fabrica").headers.get("content-encoding"), "gzip")
+        self.assertIsNone(self.http.get("/fabrica?aviso=hola").headers.get("content-encoding"))  # el texto de la URL se refleja: sin comprimir
 
     def test_la_planta_vive_en_planta(self):
         self.entrar()

@@ -11,6 +11,7 @@ from fastapi import Body, FastAPI, Header, HTTPException
 
 from app.acciones import Rechazado, ejecutar
 from app.botones import decodificar
+from app.compresion import GzipSinConsulta
 from app.config import desde_entorno
 from app.github import ErrorGitHub, GitHub
 from app.nueva import CREAR, crear_desde_boton, vista_previa
@@ -26,7 +27,12 @@ def crear_app(config, gh, tg, ahora, lector=None):
             tg.registrar_webhook(f"{config.url_publica}/telegram/{config.secreto}", config.secreto)
         except ErrorTelegram as error:
             registro.error("No se pudo registrar el webhook: %s", error)
+        propio = getattr(app.state, "lector_propio", None)
+        if propio:
+            propio.arrancar()  # mantiene el caché al día para que las páginas respondan sin esperar a GitHub
         yield
+        if propio:
+            propio.parar()
 
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=ciclo)
 
@@ -90,8 +96,10 @@ def crear_app(config, gh, tg, ahora, lector=None):
         from app.panel.rutas import crear_panel
         from app.panel.sesion import Limitador, Sesiones
         reloj = time.monotonic
-        lector = lector or Lector(gh, config.repos, reloj, max_por_dia=config.max_por_dia)
+        if not lector:
+            lector = app.state.lector_propio = Lector(gh, config.repos, reloj, max_por_dia=config.max_por_dia, servir_viejo=True)
         app.include_router(crear_panel(config, gh, tg, lector, Sesiones(config.panel_secreto, time.time), Limitador(reloj), ahora))
+        app.add_middleware(GzipSinConsulta)
     return app
 
 

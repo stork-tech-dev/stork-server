@@ -1,5 +1,6 @@
 import base64
 import json
+import threading
 import unittest
 from datetime import datetime, timezone
 
@@ -352,6 +353,69 @@ class LectorTest(unittest.TestCase):
         self.lector.invalidar()
         self.lector.tareas("o/r")
         self.assertEqual(self.gh.pedidos.count("issues"), 2)
+
+    def segundo_plano(self):
+        self.lector._fondo.submit(lambda: None).result()  # el ejecutor de fondo es de un solo hilo: espera lo anterior
+
+    def test_vencido_se_sirve_lo_viejo_y_se_refresca_aparte(self):
+        self.lector.servir_viejo = True
+        self.lector.tareas("o/r")
+        self.t[0] += 61
+        self.gh.lista[0]["title"] = "Nuevo"
+        self.assertEqual(self.lector.tareas("o/r")[0].titulo, "Algo")  # contesta al instante con lo último que había
+        self.segundo_plano()
+        self.assertEqual(self.lector.tareas("o/r")[0].titulo, "Nuevo")
+        self.assertEqual(self.gh.pedidos.count("issues"), 2)
+
+    def test_varios_pedidos_vencidos_lanzan_un_solo_refresco(self):
+        self.lector.servir_viejo = True
+        self.lector.tareas("o/r")
+        self.t[0] += 61
+        for _ in range(5):
+            self.lector.tareas("o/r")
+        self.segundo_plano()
+        self.assertEqual(self.gh.pedidos.count("issues"), 2)
+
+    def test_tras_una_accion_no_se_sirve_lo_viejo(self):
+        self.lector.servir_viejo = True
+        self.lector.tareas("o/r")
+        self.gh.lista[0]["title"] = "Nuevo"
+        self.lector.invalidar()
+        self.assertEqual(self.lector.tareas("o/r")[0].titulo, "Nuevo")  # se espera lo fresco: acaba de pasar algo
+
+    def test_invalidar_con_github_caido_sirve_lo_ultimo(self):
+        self.lector.tareas("o/r")
+        self.lector.invalidar()
+        self.gh.fallar = True
+        self.assertEqual(len(self.lector.tareas("o/r")), 1)
+        self.assertIn("GitHub", self.lector.aviso)
+
+    def test_mantener_refresca_lo_vencido_sin_que_nadie_lo_pida(self):
+        self.lector.tareas("o/r")
+        self.lector.corridas_hoy("o/r")
+        self.lector.mantener()
+        self.assertEqual(self.gh.pedidos.count("issues"), 1)  # todo vigente: no hace nada
+        self.t[0] += 61
+        self.lector.mantener()
+        self.assertEqual(self.gh.pedidos.count("issues"), 2)
+        self.lector.tareas("o/r")
+        self.assertEqual(self.gh.pedidos.count("issues"), 2)  # la visita ya lo encuentra al día
+
+    def test_mantener_calienta_un_repo_nunca_leido_y_aguanta_a_github_caido(self):
+        self.lector.mantener()
+        self.assertEqual(self.gh.pedidos.count("issues"), 1)
+        self.t[0] += 61
+        self.gh.fallar = True
+        self.lector.mantener()  # no levanta la excepción
+
+    def test_lee_en_paralelo_las_cuatro_listas_de_github(self):
+        barrera = threading.Barrier(4, timeout=3)  # si se leyeran de a una, se rompería por tiempo
+        gh = self.gh
+        prs, issues, corridas = gh.prs, gh.issues, gh.corridas
+        gh.prs = lambda repo: (barrera.wait(), prs(repo))[1]
+        gh.issues = lambda repo: (barrera.wait(), issues(repo))[1]
+        gh.corridas = lambda repo, **f: (barrera.wait(), corridas(repo, **f))[1]
+        self.assertEqual([t.numero for t in self.lector.tareas("o/r")], [5])
 
     def test_una_tarea_sin_ejecutar_es_tarea(self):
         self.gh.lista.append({"number": 7, "title": "Esperando", "state": "open", "created_at": "2026-12-17T13:00:00Z",
