@@ -361,9 +361,18 @@ class Lector:
             if m := re.match(r"#(\d+)", r.get("display_title") or ""):
                 corridas_de.setdefault(int(m.group(1)), r.get("id"))
         numeros = set(corridas_de)
-        relevantes = [i for i in f_issues.result()
+        abiertos = f_issues.result()
+        relevantes = [i for i in abiertos
                       if i["number"] in prs or i["number"] in numeros or ETIQUETAS_STORK & {e["name"] for e in i.get("labels", [])}]
         todos_los_comentarios = list(self._pool.map(lambda i: self._comentarios_de(repo, i), relevantes))
+        # Un plan para revisar no tiene etiqueta (el motor saca `plan` al publicarlo), ni PR, ni corrida: solo se lo reconoce por su comentario.
+        # Los comentarios se guardan por `updated_at`, así que esto cuesta una lectura por issue ajeno y no se repite hasta que cambie.
+        ya = {i["number"] for i in relevantes}
+        sueltos = [i for i in abiertos if i["state"] == "open" and "pull_request" not in i and i["number"] not in ya]
+        for issue, comentarios in zip(sueltos, self._pool.map(lambda i: self._comentarios_de(repo, i), sueltos)):
+            if _plan_de(comentarios):
+                relevantes.append(issue)
+                todos_los_comentarios.append(comentarios)
         tareas, trabajos_de = [], {}
         for issue, comentarios in zip(relevantes, todos_los_comentarios):
             n = issue["number"]

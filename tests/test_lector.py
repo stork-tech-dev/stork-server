@@ -215,7 +215,7 @@ class EnVivo(unittest.TestCase):
 
 class GitHubFalso:
     def __init__(self):
-        self.pedidos, self.fallar = [], False
+        self.pedidos, self.fallar, self.comentarios_de = [], False, {}
         self.lista_prs, self.mergeable, self.fallar_pr = [], True, False
         self.lista = [{"number": 5, "title": "Algo", "state": "open", "created_at": "2026-12-17T13:00:00Z", "updated_at": "u1",
                        "user": {"login": "yo"}, "labels": [{"name": "dev"}], "html_url": "u"},
@@ -239,7 +239,7 @@ class GitHubFalso:
 
     def comentarios(self, repo, n):
         self.pedidos.append(f"c{n}")
-        return [comentario_costos([paso("programar")])]
+        return self.comentarios_de.get(n, [comentario_costos([paso("programar")])])
 
     def corridas(self, repo, **filtros):
         if filtros.get("status") == "in_progress":
@@ -262,6 +262,23 @@ class LectorTest(unittest.TestCase):
         self.assertEqual([t.numero for t in ts], [5])
         self.assertEqual(ts[0].estado, "en_curso")
         self.assertEqual(len(ts[0].pasos), 1)
+
+    def test_un_plan_para_revisar_se_ve_aunque_no_tenga_etiqueta_pr_ni_corrida(self):
+        # El motor saca la etiqueta `plan` al publicar el plan: lo único que queda es su comentario.
+        self.gh.lista.append({"number": 7, "title": "Grande", "state": "open", "created_at": "2026-12-17T13:00:00Z", "updated_at": "u1",
+                              "user": {"login": "yo"}, "labels": [], "html_url": "u"})
+        self.gh.comentarios_de[7] = [comentario_plan(["API", "Pantalla"])]
+        ts = {t.numero: t for t in self.lector.tareas("o/r")}
+        self.assertEqual(sorted(ts), [5, 7])  # el #6, un issue común sin plan, sigue sin ser una tarea
+        self.assertEqual(ts[7].estado, "plan_listo")
+        self.assertEqual(len(ts[7].plan), 2)
+
+    def test_un_issue_cerrado_o_un_pr_con_plan_no_se_cuela(self):
+        for n, extra in ((8, {"state": "closed"}), (9, {"pull_request": {}})):
+            self.gh.lista.append({"number": n, "title": "x", "state": "open", "created_at": "2026-12-17T13:00:00Z", "updated_at": "u1",
+                                  "user": {"login": "yo"}, "labels": [], "html_url": "u", **extra})
+            self.gh.comentarios_de[n] = [comentario_plan(["A", "B"])]
+        self.assertEqual([t.numero for t in self.lector.tareas("o/r")], [5])
 
     def test_cache(self):
         self.lector.tareas("o/r")
