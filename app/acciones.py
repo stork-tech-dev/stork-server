@@ -6,9 +6,19 @@ from app.botones import Accion, codificar
 LANZAR = {"h": "dev", "s": "dev:sonnet", "p": "plan"}
 
 
-def _tiene_ficha(gh, nombre, n):
-    return any((c.get("user") or {}).get("login") == "github-actions[bot]" and (c.get("body") or "").startswith("<!-- stork-ficha:")
-               for c in gh.comentarios(nombre, n))
+def _destino_del_reintento(gh, nombre, n):
+    """Etiqueta con la que se reintenta una tarea bloqueada: la que corresponde a lo último que el motor intentó.
+    Si el plan no llegó a armarse, se vuelve a pedir el plan; si hay ficha, se construye desde ella; si no, desde cero."""
+    destino = "dev"
+    for c in gh.comentarios(nombre, n):
+        if (c.get("user") or {}).get("login") != "github-actions[bot]":
+            continue
+        cuerpo = c.get("body") or ""
+        if cuerpo.startswith("<!-- stork-ficha:"):
+            destino = "aprobada"
+        elif cuerpo.startswith("No pude armar un plan válido"):
+            destino = "plan"
+    return destino
 
 
 class Rechazado(Exception):
@@ -84,7 +94,7 @@ def ejecutar(accion, gh, repos, hora):
             gh.cerrar_issue(nombre, n)
             gh.comentar(nombre, n, "Descartada desde Telegram.")
             return Resultado(f"Descartada ({hora})", [])
-        destino = "aprobada" if _tiene_ficha(gh, nombre, n) else "dev"
+        destino = _destino_del_reintento(gh, nombre, n)
         gh.quitar_etiqueta(nombre, n, "bloqueada")
         gh.quitar_etiqueta(nombre, n, destino)  # si ya estaba puesta, GitHub no dispara el evento al ponerla de nuevo
         gh.poner_etiqueta(nombre, n, destino)

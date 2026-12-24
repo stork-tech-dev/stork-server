@@ -176,6 +176,24 @@ class Acciones(unittest.TestCase):
         correr("r", gh)
         self.assertEqual(gh.llamadas, [("quitar_etiqueta", 27, "bloqueada"), ("quitar_etiqueta", 27, "dev"), ("poner_etiqueta", 27, "dev")])
 
+    def test_reintentar_un_plan_que_no_se_armo_vuelve_a_pedir_el_plan(self):
+        gh = GitHubFalso()
+        gh.lista_comentarios = [{"user": {"login": "github-actions[bot]"}, "body": "No pude armar un plan válido: Parte 2: instrucciones demasiado largo. Detalle: x"}]
+        correr("r", gh)
+        self.assertEqual(gh.llamadas, [("quitar_etiqueta", 27, "bloqueada"), ("quitar_etiqueta", 27, "plan"), ("poner_etiqueta", 27, "plan")])
+
+    def test_reintentar_toma_lo_ultimo_que_intento_el_motor(self):
+        falla_plan = {"user": {"login": "github-actions[bot]"}, "body": "No pude armar un plan válido: x"}
+        ficha = {"user": {"login": "github-actions[bot]"}, "body": "<!-- stork-ficha:e30= -->\nx"}
+        gh = GitHubFalso()
+        gh.lista_comentarios = [falla_plan, ficha]
+        correr("r", gh)
+        self.assertEqual(gh.llamadas[-1], ("poner_etiqueta", 27, "aprobada"))
+        gh = GitHubFalso()
+        gh.lista_comentarios = [ficha, falla_plan]
+        correr("r", gh)
+        self.assertEqual(gh.llamadas[-1], ("poner_etiqueta", 27, "plan"))
+
     def test_crear_no_pasa_por_aca(self):
         for tipo in "HSPE":
             with self.assertRaises(Rechazado):
